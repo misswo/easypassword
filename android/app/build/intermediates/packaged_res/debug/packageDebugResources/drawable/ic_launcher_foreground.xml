@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Cyber Shield Fill -->
+    <path
+        android:pathData="M54,22 L76,30.5 V52 C76,66.5 66.2,77.2 54,82 C41.8,77.2 32,66.5 32,52 V30.5 L54,22 Z"
+        android:strokeWidth="2.8"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="32"
+                android:startY="22"
+                android:endX="76"
+                android:endY="82"
+                android:type="linear">
+                <item android:offset="0" android:color="#5538BDF8" />
+                <item android:offset="0.52" android:color="#446366F1" />
+                <item android:offset="1" android:color="#55C084FC" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="32"
+                android:startY="22"
+                android:endX="76"
+                android:endY="82"
+                android:type="linear">
+                <item android:offset="0" android:color="#38BDF8" />
+                <item android:offset="0.52" android:color="#818CF8" />
+                <item android:offset="1" android:color="#C084FC" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner Shield Rim -->
+    <path
+        android:pathData="M54,28 L70.5,34.5 V51.5 C70.5,63 63,71.5 54,75.5 C45,71.5 37.5,63 37.5,51.5 V34.5 L54,28 Z"
+        android:fillColor="#66070914"
+        android:strokeWidth="1.0"
+        android:strokeColor="#66A5B4FC"
+        android:strokeLineJoin="round" />
+
+    <!-- Stylized Glowing Key Head -->
+    <path
+        android:pathData="M54,39 A7.5,7.5 0 1,0 54,54 A7.5,7.5 0 1,0 54,39 Z"
+        android:fillColor="#33E0F2FE"
+        android:strokeWidth="2.4"
+        android:strokeColor="#E0F2FE" />
+    <path
+        android:pathData="M54,44 A2.5,2.5 0 1,0 54,49 A2.5,2.5 0 1,0 54,44 Z"
+        android:fillColor="#0B1024" />
+
+    <!-- Key Shaft & Teeth -->
+    <path
+        android:pathData="M54,54 V68 M54,60 H60 M54,65 H58.5"
+        android:strokeWidth="3.0"
+        android:strokeColor="#E0F2FE"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
