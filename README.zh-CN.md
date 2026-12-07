@@ -25,6 +25,27 @@
 
 ---
 
+## 界面预览
+
+### Windows 桌面端（赛博极光暗黑玻璃态）
+
+<p align="center">
+  <img src="./img/0.png" alt="EasyPassword Windows 首页解锁界面" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/1.png" alt="EasyPassword Windows 主界面" width="88%" />
+</p>
+
+### Android 手机端
+
+<p align="center">
+  <img src="./img/3.jpg" alt="EasyPassword Android 预览 1" width="280" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="./img/4.jpg" alt="EasyPassword Android 预览 2" width="280" />
+</p>
+
+---
+
 ## 核心功能
 
 ### 1. 分类管理与全局秒搜

@@ -24,6 +24,27 @@ Both the **Windows desktop app** (Electron + React + TypeScript) and the **Andro
 
 ---
 
+## Screenshots
+
+### Windows Desktop (Cyber Obsidian & Multi-Theme)
+
+<p align="center">
+  <img src="./img/0.png" alt="EasyPassword Windows Unlock Screen" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/1.png" alt="EasyPassword Windows Main Workspace" width="88%" />
+</p>
+
+### Android Companion App
+
+<p align="center">
+  <img src="./img/3.jpg" alt="EasyPassword Android Preview 1" width="280" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="./img/4.jpg" alt="EasyPassword Android Preview 2" width="280" />
+</p>
+
+---
+
 ## Features
 
 ### 1. Structured Categories & Fast Search
