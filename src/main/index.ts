@@ -21,6 +21,10 @@ function applyWindowSecurity(enabled: boolean): void {
 function createWindow(): void {
   const cfg = configStore.get()
 
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, 'app.asar', 'build', 'icon.png')
+    : join(__dirname, '../../build/icon.png')
+
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 760,
@@ -28,6 +32,7 @@ function createWindow(): void {
     minHeight: 620,
     frame: false,
     show: false,
+    icon: iconPath,
     backgroundColor:
       cfg.theme === 'porcelain' ? '#f6f7f9' : cfg.theme === 'cyber' ? '#070914' : '#0c0e13',
     webPreferences: {
