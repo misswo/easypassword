@@ -1,6 +1,7 @@
 import React from 'react'
-import { FolderOpen, ShieldCheck, X } from 'lucide-react'
-import type { AppSettingsUpdate, ThemeId, VaultStatus } from '@shared/types'
+import { FolderOpen, Languages, ShieldCheck, X } from 'lucide-react'
+import type { AppSettingsUpdate, LanguageId, ThemeId, VaultStatus } from '@shared/types'
+import { useI18n } from '../i18n'
 
 interface SettingsModalProps {
   open: boolean
@@ -10,35 +11,20 @@ interface SettingsModalProps {
   onSelectVaultFile: () => Promise<void>
 }
 
-const THEME_CARDS: Array<{ id: ThemeId; name: string; desc: string; swatch: string; bg: string }> = [
+const THEME_VISUALS: Array<{ id: ThemeId; swatch: string; bg: string }> = [
   {
     id: 'cyber',
-    name: '赛博极光（默认）',
-    desc: '暗黑玻璃态 + 紫蓝极光弥散与呼吸高亮',
     swatch: '#8b5cf6',
     bg: 'linear-gradient(135deg, #1e1b4b 0%, #070914 60%, #064e3b 100%)'
   },
-  {
-    id: 'porcelain',
-    name: '极简瓷白',
-    desc: 'Apple / Things 3 清爽瓷白画布',
-    swatch: '#4f46e5',
-    bg: '#f5f6f8'
-  },
-  {
-    id: 'obsidian',
-    name: '暗夜极简',
-    desc: 'Linear / Raycast 深炭黑护眼质感',
-    swatch: '#34d399',
-    bg: '#0c0e13'
-  },
-  {
-    id: 'emerald',
-    name: '深邃金库',
-    desc: '深墨绿炭灰 + 香槟金点缀',
-    swatch: '#d4b483',
-    bg: '#091210'
-  }
+  { id: 'porcelain', swatch: '#4f46e5', bg: '#f5f6f8' },
+  { id: 'obsidian', swatch: '#34d399', bg: '#0c0e13' },
+  { id: 'emerald', swatch: '#d4b483', bg: '#091210' }
+]
+
+const LANGUAGES: Array<{ id: LanguageId; label: string }> = [
+  { id: 'zh', label: '简体中文' },
+  { id: 'en', label: 'English' }
 ]
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -48,6 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdateSettings,
   onSelectVaultFile
 }) => {
+  const { t } = useI18n()
   if (!open) return null
 
   return (
@@ -64,7 +51,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           style={{ borderBottom: '1px solid var(--ep-border)' }}
         >
           <h2 className="text-sm font-semibold" style={{ color: 'var(--ep-text)' }}>
-            安全与外观设置
+            {t.settingsTitle}
           </h2>
           <button
             onClick={onClose}
@@ -76,18 +63,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto ep-scroll">
-          {/* Theme Selection */}
+          {/* Language Selector */}
           <div>
-            <div className="text-xs font-semibold mb-2.5" style={{ color: 'var(--ep-text)' }}>
-              界面主题风格
+            <div className="flex items-center gap-1.5 text-xs font-semibold mb-2.5" style={{ color: 'var(--ep-text)' }}>
+              <Languages className="w-3.5 h-3.5" style={{ color: 'var(--ep-accent)' }} />
+              {t.languageSection}
             </div>
             <div className="grid grid-cols-2 gap-2.5">
-              {THEME_CARDS.map((t) => {
-                const active = status.theme === t.id
+              {LANGUAGES.map((l) => {
+                const active = status.language === l.id
                 return (
                   <button
-                    key={t.id}
-                    onClick={() => onUpdateSettings({ theme: t.id })}
+                    key={l.id}
+                    onClick={() => onUpdateSettings({ language: l.id })}
+                    className="py-2.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                    style={{
+                      backgroundColor: active ? 'var(--ep-accent-soft)' : 'var(--ep-field-bg)',
+                      border: `1px solid ${active ? 'var(--ep-accent)' : 'var(--ep-border)'}`,
+                      color: active ? 'var(--ep-accent)' : 'var(--ep-text-sub)'
+                    }}
+                  >
+                    {l.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Theme Selection */}
+          <div className="pt-3" style={{ borderTop: '1px solid var(--ep-border)' }}>
+            <div className="text-xs font-semibold mb-2.5" style={{ color: 'var(--ep-text)' }}>
+              {t.themeSection}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {THEME_VISUALS.map((item) => {
+                const active = status.theme === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onUpdateSettings({ theme: item.id })}
                     className="p-3 rounded-xl text-left transition-all cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--ep-accent-soft)' : 'var(--ep-field-bg)',
@@ -96,18 +110,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     <div
                       className="h-7 rounded-lg mb-2 flex items-center px-2"
-                      style={{ background: t.bg, border: '1px solid rgba(128,128,128,0.25)' }}
+                      style={{ background: item.bg, border: '1px solid rgba(128,128,128,0.25)' }}
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: t.swatch }}
+                        style={{ backgroundColor: item.swatch }}
                       />
                     </div>
                     <div className="text-xs font-semibold" style={{ color: 'var(--ep-text)' }}>
-                      {t.name}
+                      {t.themeNames[item.id]}
                     </div>
                     <div className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--ep-text-muted)' }}>
-                      {t.desc}
+                      {t.themeDescs[item.id]}
                     </div>
                   </button>
                 )
@@ -118,16 +132,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Security Options */}
           <div className="space-y-3 pt-3" style={{ borderTop: '1px solid var(--ep-border)' }}>
             <div className="text-xs font-semibold" style={{ color: 'var(--ep-text)' }}>
-              安全保护
+              {t.securitySection}
             </div>
 
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="text-xs font-medium" style={{ color: 'var(--ep-text)' }}>
-                  自动锁定时间
+                  {t.autoLockLabel}
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ep-text-muted)' }}>
-                  无操作超时或系统锁屏/休眠时自动锁定金库
+                  {t.autoLockDesc}
                 </div>
               </div>
               <select
@@ -140,22 +154,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   color: 'var(--ep-text)'
                 }}
               >
-                <option value={1}>1 分钟</option>
-                <option value={3}>3 分钟</option>
-                <option value={5}>5 分钟（推荐）</option>
-                <option value={15}>15 分钟</option>
-                <option value={30}>30 分钟</option>
-                <option value={0}>不自动超时</option>
+                <option value={1}>{t.autoLockMinutesOpt(1)}</option>
+                <option value={3}>{t.autoLockMinutesOpt(3)}</option>
+                <option value={5}>{t.autoLockMinutesOpt(5, true)}</option>
+                <option value={15}>{t.autoLockMinutesOpt(15)}</option>
+                <option value={30}>{t.autoLockMinutesOpt(30)}</option>
+                <option value={0}>{t.autoLockNever}</option>
               </select>
             </div>
 
             <label className="flex items-center justify-between gap-4 cursor-pointer">
               <div>
                 <div className="text-xs font-medium" style={{ color: 'var(--ep-text)' }}>
-                  窗口防截屏保护
+                  {t.screenProtectLabel}
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ep-text-muted)' }}>
-                  防止录屏或第三方截图工具捕获窗口内容
+                  {t.screenProtectDesc}
                 </div>
               </div>
               <input
@@ -169,10 +183,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="text-xs font-medium" style={{ color: 'var(--ep-text)' }}>
-                  本机记住我免密有效期
+                  {t.rememberMeTtlLabel}
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ep-text-muted)' }}>
-                  有效期内一键解锁自动续期，超期自动销毁缓存需重输主密码
+                  {t.rememberMeTtlDesc}
                 </div>
               </div>
               <select
@@ -185,12 +199,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   color: 'var(--ep-text)'
                 }}
               >
-                <option value={30}>30 分钟</option>
-                <option value={60}>1 小时</option>
-                <option value={120}>2 小时（推荐）</option>
-                <option value={240}>4 小时</option>
-                <option value={480}>8 小时</option>
-                <option value={1440}>24 小时</option>
+                {t.ttlOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -198,10 +211,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-medium" style={{ color: 'var(--ep-text)' }}>
-                    本机记住我（已开启）
+                    {t.rememberMeEnabledLabel}
                   </div>
                   <div className="text-[11px]" style={{ color: 'var(--ep-text-muted)' }}>
-                    关闭后将立即清除本机 DPAPI 缓存凭据
+                    {t.rememberMeEnabledDesc}
                   </div>
                 </div>
                 <button
@@ -212,7 +225,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     color: 'var(--ep-danger)'
                   }}
                 >
-                  清除缓存
+                  {t.clearCacheBtn}
                 </button>
               </div>
             )}
@@ -222,7 +235,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="space-y-2.5 pt-3" style={{ borderTop: '1px solid var(--ep-border)' }}>
             <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ep-text)' }}>
               <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ep-accent)' }} />
-              金库文件（单文件 SQLCipher 4 · 可直接网盘搬运与自救）
+              {t.vaultFileSection}
             </div>
             <div
               className="p-3 rounded-xl text-[11px] font-mono break-all select-text"
@@ -244,7 +257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }}
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                在资源管理器中定位
+                {t.locateInExplorer}
               </button>
               <button
                 onClick={async () => {
@@ -257,7 +270,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   color: 'var(--ep-text-sub)'
                 }}
               >
-                切换其他 .db 文件
+                {t.switchDbFile}
               </button>
             </div>
           </div>

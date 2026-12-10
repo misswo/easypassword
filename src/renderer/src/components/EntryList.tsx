@@ -1,6 +1,7 @@
 import React from 'react'
 import { Copy, Plus, Search, X } from 'lucide-react'
 import type { EntrySummary } from '@shared/types'
+import { useI18n } from '../i18n'
 import { getGroupIcon } from './Sidebar'
 
 interface EntryListProps {
@@ -24,6 +25,7 @@ export const EntryList: React.FC<EntryListProps> = ({
   onQuickCopyPassword,
   onCreateEntry
 }) => {
+  const { t } = useI18n()
   return (
     <section
       className="ep-glass-panel w-[330px] shrink-0 flex flex-col"
@@ -47,7 +49,7 @@ export const EntryList: React.FC<EntryListProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="搜索名称、网址、账号、备注..."
+            placeholder={t.searchPlaceholder}
             className="w-full bg-transparent outline-none text-xs"
             style={{ color: 'var(--ep-text)' }}
           />
@@ -80,7 +82,7 @@ export const EntryList: React.FC<EntryListProps> = ({
             backgroundColor: 'var(--ep-accent)',
             color: 'var(--ep-accent-text)'
           }}
-          title="新建条目 (Ctrl+N)"
+          title={t.newEntryTip}
         >
           <Plus className="w-4 h-4" />
         </button>
@@ -91,10 +93,10 @@ export const EntryList: React.FC<EntryListProps> = ({
         {entries.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-6">
             <p className="text-xs font-medium" style={{ color: 'var(--ep-text-sub)' }}>
-              {searchQuery ? '没有匹配的条目' : '当前分类还没有条目'}
+              {searchQuery ? t.noMatchEntries : t.noEntriesInGroup}
             </p>
             <p className="text-[11px] mt-1" style={{ color: 'var(--ep-text-muted)' }}>
-              {searchQuery ? '试试换个关键词搜索' : '点击右上角 + 添加第一条凭据'}
+              {searchQuery ? t.tryAnotherKeyword : t.clickPlusToAdd}
             </p>
           </div>
         ) : (
@@ -105,7 +107,7 @@ export const EntryList: React.FC<EntryListProps> = ({
                 ? entry.url.replace(/^https?:\/\//, '')
                 : entry.host
                   ? `${entry.host}${entry.port ? `:${entry.port}` : ''}`
-                  : entry.username || '无附加信息'
+                  : entry.username || t.noExtraInfo
 
             return (
               <div
@@ -132,11 +134,24 @@ export const EntryList: React.FC<EntryListProps> = ({
                       {getGroupIcon(entry.groupType)}
                     </div>
                     <div className="min-w-0">
-                      <div
-                        className="text-[13px] font-medium truncate"
-                        style={{ color: 'var(--ep-text)' }}
-                      >
-                        {entry.title}
+                      <div className="flex items-center gap-1.5">
+                        <div
+                          className="text-[13px] font-medium truncate"
+                          style={{ color: 'var(--ep-text)' }}
+                        >
+                          {entry.title}
+                        </div>
+                        {entry.hasTotp && (
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[9px] font-semibold shrink-0"
+                            style={{
+                              backgroundColor: 'var(--ep-accent-soft)',
+                              color: 'var(--ep-accent)'
+                            }}
+                          >
+                            MFA
+                          </span>
+                        )}
                       </div>
                       <div
                         className="text-[11px] font-mono truncate mt-0.5"
@@ -158,10 +173,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                         backgroundColor: 'var(--ep-accent)',
                         color: 'var(--ep-accent-text)'
                       }}
-                      title="复制密码（30 秒后自动清空剪贴板）"
+                      title={t.quickCopyPasswordTip}
                     >
                       <Copy className="w-3 h-3" />
-                      密码
+                      {t.quickCopyPassword}
                     </button>
                   )}
                 </div>

@@ -2,6 +2,8 @@ export type GroupType = 'web' | 'mysql' | 'ssh' | 'redis' | 'other'
 
 export type ThemeId = 'cyber' | 'porcelain' | 'obsidian' | 'emerald'
 
+export type LanguageId = 'zh' | 'en'
+
 export interface VaultStatus {
   initialized: boolean
   unlocked: boolean
@@ -13,6 +15,7 @@ export interface VaultStatus {
   autoLockMinutes: number
   screenProtection: boolean
   theme: ThemeId
+  language: LanguageId
 }
 
 export interface GroupRecord {
@@ -39,10 +42,31 @@ export interface EntrySummary {
   port: number | null
   username: string
   hasPassword: boolean
+  hasTotp: boolean
   notes: string
   extraJson: string
   createdAt: number
   updatedAt: number
+}
+
+export interface TotpLiveCode {
+  code: string
+  remainingSeconds: number
+  period: number
+}
+
+export interface MfaLiveItem {
+  entryId: number
+  groupId: number
+  groupName: string
+  groupType: GroupType
+  title: string
+  username: string
+  url: string
+  host: string
+  code: string
+  remainingSeconds: number
+  period: number
 }
 
 export interface CreateEntryInput {
@@ -53,6 +77,8 @@ export interface CreateEntryInput {
   port?: number | null
   username?: string
   password?: string
+  /** Optional Base32 secret or otpauth://totp/... URI */
+  totpInput?: string
   notes?: string
   extraJson?: string
 }
@@ -67,6 +93,8 @@ export interface UpdateEntryInput {
   username?: string
   /** If omitted (undefined), keeps existing password unchanged */
   password?: string
+  /** undefined = keep unchanged; '' or null = remove MFA; non-empty = set/replace MFA */
+  totpInput?: string | null
   notes?: string
   extraJson?: string
 }
@@ -78,6 +106,7 @@ export interface SearchEntriesParams {
 
 export interface AppSettingsUpdate {
   theme?: ThemeId
+  language?: LanguageId
   autoLockMinutes?: number
   screenProtection?: boolean
   rememberMeEnabled?: boolean
@@ -153,6 +182,11 @@ export interface VaultBridgeApi {
   copyPlainText: (text: string, label: string) => Promise<ActionResult<void>>
   clearClipboardNow: () => Promise<void>
   revealEntryPassword: (id: number) => Promise<ActionResult<{ password: string }>>
+
+  // MFA / TOTP (main process computes live codes; renderer never sees raw secret)
+  getEntryTotpCode: (id: number) => Promise<ActionResult<TotpLiveCode | null>>
+  listMfaLiveItems: () => Promise<ActionResult<MfaLiveItem[]>>
+  copyEntryTotp: (id: number) => Promise<ActionResult<void>>
 
   // Import & Export (main process only — renderer never receives bulk plaintext)
   importFromSource: (

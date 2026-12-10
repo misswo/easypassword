@@ -8,6 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.easypassword.vault.data.VaultThemeId
+import com.easypassword.vault.ui.AppLanguage
+import com.easypassword.vault.ui.LocalAppStrings
+import com.easypassword.vault.ui.stringsFor
 
 data class VaultPalette(
     val isDark: Boolean,
@@ -101,9 +104,11 @@ fun paletteFor(themeId: VaultThemeId): VaultPalette = when (themeId) {
 @Composable
 fun EasyPasswordTheme(
     themeId: VaultThemeId,
+    language: AppLanguage = AppLanguage.ZH,
     content: @Composable () -> Unit
 ) {
     val palette = paletteFor(themeId)
+    val strings = stringsFor(language)
     val colorScheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.accent,
@@ -126,7 +131,10 @@ fun EasyPasswordTheme(
         )
     }
 
-    CompositionLocalProvider(LocalVaultPalette provides palette) {
+    CompositionLocalProvider(
+        LocalVaultPalette provides palette,
+        LocalAppStrings provides strings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content

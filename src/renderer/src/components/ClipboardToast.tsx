@@ -1,6 +1,7 @@
 import React from 'react'
 import { Check, Trash2 } from 'lucide-react'
 import type { ClipboardCountdownEvent } from '@shared/types'
+import { useI18n } from '../i18n'
 
 interface ClipboardToastProps {
   countdown: ClipboardCountdownEvent
@@ -13,6 +14,7 @@ export const ClipboardToast: React.FC<ClipboardToastProps> = ({
   notice,
   onClearNow
 }) => {
+  const { t } = useI18n()
   if (!countdown.active && !notice) return null
 
   return (
@@ -45,7 +47,7 @@ export const ClipboardToast: React.FC<ClipboardToastProps> = ({
             style={{ backgroundColor: 'var(--ep-accent)' }}
           />
           <span className="tabular-nums">
-            已复制「{countdown.label}」密码 · {countdown.remainingSeconds}s 后自动清空剪贴板
+            {t.copiedSecretCountdown(countdown.label, countdown.remainingSeconds)}
           </span>
           <button
             onClick={onClearNow}
@@ -56,7 +58,7 @@ export const ClipboardToast: React.FC<ClipboardToastProps> = ({
             }}
           >
             <Trash2 className="w-3 h-3" />
-            立即清除
+            {t.clearNow}
           </button>
         </div>
       )}

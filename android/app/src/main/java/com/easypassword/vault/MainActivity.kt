@@ -1,5 +1,6 @@
 package com.easypassword.vault
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -12,8 +13,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.easypassword.vault.data.*
 import com.easypassword.vault.security.VaultSecurityManager
+import com.easypassword.vault.ui.AppLanguage
 import com.easypassword.vault.ui.UnlockScreen
 import com.easypassword.vault.ui.VaultHomeScreen
+import com.easypassword.vault.ui.stringsFor
 import com.easypassword.vault.ui.theme.EasyPasswordTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +30,7 @@ class MainActivity : FragmentActivity() {
     private var isInitialized by mutableStateOf(false)
     private var isUnlocked by mutableStateOf(false)
     private var currentTheme by mutableStateOf(VaultThemeId.PORCELAIN)
+    private var currentLanguage by mutableStateOf(AppLanguage.ZH)
     private var screenProtection by mutableStateOf(true)
     private var canUseBiometric by mutableStateOf(false)
     private var biometricExpiresAt by mutableStateOf<Long?>(null)
@@ -36,6 +40,8 @@ class MainActivity : FragmentActivity() {
     private var groups by mutableStateOf<List<GroupRecord>>(emptyList())
     private var entries by mutableStateOf<List<EntrySummary>>(emptyList())
     private var selectedGroupId by mutableStateOf<Long?>(null)
+    private var mfaOnly by mutableStateOf(false)
+    private var mfaCount by mutableIntStateOf(0)
     private var searchQuery by mutableStateOf("")
 
     private var clipboardCountdown by mutableIntStateOf(0)
@@ -54,9 +60,9 @@ class MainActivity : FragmentActivity() {
                 security.clearBiometricKey()
                 refreshLockState()
                 unlockError = null
-                showNotice("已导入加密金库 vault.db，请输入主密码解锁")
+                showNotice(stringsFor(currentLanguage).noticeImportedDb)
             } catch (e: Exception) {
-                unlockError = e.message ?: "导入 .db 失败"
+                unlockError = e.message ?: "Import .db failed"
             }
         }
 
@@ -65,9 +71,9 @@ class MainActivity : FragmentActivity() {
             if (uri == null) return@registerForActivityResult
             try {
                 dbManager.exportVaultFile(uri)
-                showNotice("已导出加密 vault.db（可直接同步回 Windows）")
+                showNotice(stringsFor(currentLanguage).noticeExportedDb)
             } catch (e: Exception) {
-                showNotice("导出失败：${e.message}")
+                showNotice("Error: ${e.message}")
             }
         }
 
@@ -77,13 +83,14 @@ class MainActivity : FragmentActivity() {
         security = VaultSecurityManager(applicationContext)
 
         currentTheme = security.theme
+        currentLanguage = security.language
         screenProtection = security.screenProtection
         biometricTtlMinutes = security.biometricTtlMinutes
         applyScreenProtection(screenProtection)
         refreshLockState()
 
         setContent {
-            EasyPasswordTheme(themeId = currentTheme) {
+            EasyPasswordTheme(themeId = currentTheme, language = currentLanguage) {
                 if (!isUnlocked) {
                     UnlockScreen(
                         isInitialized = isInitialized,
@@ -91,10 +98,15 @@ class MainActivity : FragmentActivity() {
                         biometricExpiresAt = biometricExpiresAt,
                         biometricTtlMinutes = biometricTtlMinutes,
                         currentTheme = currentTheme,
+                        currentLanguage = currentLanguage,
                         errorMessage = unlockError,
                         onChangeTheme = {
                             currentTheme = it
                             security.theme = it
+                        },
+                        onChangeLanguage = {
+                            currentLanguage = it
+                            security.language = it
                         },
                         onUnlock = { pass, enableBio -> handleManualUnlock(pass, enableBio) },
                         onCreateVault = { pass, enableBio -> handleCreateVault(pass, enableBio) },
@@ -106,15 +118,24 @@ class MainActivity : FragmentActivity() {
                         groups = groups,
                         entries = entries,
                         selectedGroupId = selectedGroupId,
+                        mfaOnly = mfaOnly,
+                        mfaCount = mfaCount,
                         searchQuery = searchQuery,
                         currentTheme = currentTheme,
+                        currentLanguage = currentLanguage,
                         screenProtection = screenProtection,
                         biometricTtlMinutes = biometricTtlMinutes,
                         clipboardCountdownSeconds = clipboardCountdown,
                         clipboardLabel = clipboardLabel,
                         snackbarMessage = snackbarMessage,
                         onSelectGroup = { gid ->
+                            mfaOnly = false
                             selectedGroupId = gid
+                            reloadEntries()
+                        },
+                        onSelectMfaOnly = {
+                            mfaOnly = true
+                            selectedGroupId = null
                             reloadEntries()
                         },
                         onSearchChange = { q ->
@@ -122,25 +143,35 @@ class MainActivity : FragmentActivity() {
                             reloadEntries()
                         },
                         onCopyPassword = { entry -> copyEntryPassword(entry) },
+                        onCopyTotp = { entry -> copyEntryTotp(entry) },
+                        onGetTotpCode = { id -> dbManager.getEntryTotpCode(id) },
                         onCopyPlain = { label, text ->
                             security.copyPlainText(label, text)
-                            showNotice("已复制$label")
+                            showNotice(stringsFor(currentLanguage).noticeCopied(label))
                         },
                         onClearClipboardNow = { clearSensitiveClipboardNow() },
                         onRevealPassword = { id -> dbManager.getEntrySecret(id)?.second },
                         onSaveEntry = { input ->
-                            dbManager.saveEntry(input)
-                            reloadAllData()
-                            showNotice("已保存「${input.title}」")
+                            try {
+                                dbManager.saveEntry(input)
+                                reloadAllData()
+                                showNotice(stringsFor(currentLanguage).noticeSaved(input.title))
+                            } catch (e: Exception) {
+                                showNotice("Error: ${e.message}")
+                            }
                         },
                         onDeleteEntry = { entry ->
                             dbManager.deleteEntry(entry.id)
                             reloadAllData()
-                            showNotice("已删除「${entry.title}」")
+                            showNotice(stringsFor(currentLanguage).noticeDeleted(entry.title))
                         },
                         onChangeTheme = {
                             currentTheme = it
                             security.theme = it
+                        },
+                        onChangeLanguage = {
+                            currentLanguage = it
+                            security.language = it
                         },
                         onToggleScreenProtection = { enabled ->
                             screenProtection = enabled
@@ -155,7 +186,7 @@ class MainActivity : FragmentActivity() {
                         onClearBiometricCache = {
                             security.clearBiometricKey()
                             refreshLockState()
-                            showNotice("已清除本机指纹缓存")
+                            showNotice(stringsFor(currentLanguage).noticeClearedBio)
                         },
                         onImportDb = { importDbLauncher.launch(arrayOf("*/*")) },
                         onExportDb = { exportDbLauncher.launch("vault.db") },
@@ -172,8 +203,19 @@ class MainActivity : FragmentActivity() {
         super.onDestroy()
     }
 
+    private fun isRunningOnEmulator(): Boolean {
+        return Build.FINGERPRINT.startsWith("generic") ||
+            Build.FINGERPRINT.startsWith("unknown") ||
+            Build.MODEL.contains("google_sdk", ignoreCase = true) ||
+            Build.MODEL.contains("Emulator", ignoreCase = true) ||
+            Build.MODEL.contains("Android SDK built for", ignoreCase = true) ||
+            Build.PRODUCT.contains("sdk", ignoreCase = true) ||
+            Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true)
+    }
+
     private fun applyScreenProtection(enabled: Boolean) {
-        if (enabled) {
+        if (enabled && !isRunningOnEmulator()) {
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE
@@ -252,10 +294,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
         )
+        val isEn = currentLanguage == AppLanguage.EN
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("验证指纹以解锁 EasyPassword")
-            .setSubtitle("解锁后将自动续期本机免密有效期")
-            .setNegativeButtonText("改用主密码")
+            .setTitle(if (isEn) "Unlock EasyPassword with Biometrics" else "验证指纹以解锁 EasyPassword")
+            .setSubtitle(if (isEn) "Unlocks and extends your local session" else "解锁后将自动续期本机免密有效期")
+            .setNegativeButtonText(if (isEn) "Use Master Password" else "改用主密码")
             .build()
         prompt.authenticate(info)
     }
@@ -272,17 +315,39 @@ class MainActivity : FragmentActivity() {
 
     private fun reloadAllData() {
         groups = dbManager.listGroups()
+        mfaCount = dbManager.searchEntries(null, "").count { it.hasTotp }
         reloadEntries()
     }
 
     private fun reloadEntries() {
-        entries = dbManager.searchEntries(selectedGroupId, searchQuery)
+        val raw = dbManager.searchEntries(if (mfaOnly) null else selectedGroupId, searchQuery)
+        entries = if (mfaOnly) raw.filter { it.hasTotp } else raw
+    }
+
+    private fun copyEntryTotp(entry: EntrySummary) {
+        val live = dbManager.getEntryTotpCode(entry.id)
+        if (live == null) {
+            showNotice(stringsFor(currentLanguage).noticeNoMfa)
+            return
+        }
+        security.copySensitiveSecret("${entry.title} · MFA", live.code)
+        clipboardLabel = "${entry.title} · MFA"
+        clipboardCountdown = 30
+        clipJob?.cancel()
+        clipJob = lifecycleScope.launch {
+            while (clipboardCountdown > 0) {
+                delay(1000L)
+                clipboardCountdown -= 1
+            }
+            security.clearSensitiveClipboardIfMatches()
+            clipboardLabel = ""
+        }
     }
 
     private fun copyEntryPassword(entry: EntrySummary) {
         val secretPair = dbManager.getEntrySecret(entry.id)
         if (secretPair == null || secretPair.second.isEmpty()) {
-            showNotice("该条目未设置密码")
+            showNotice(stringsFor(currentLanguage).noticeNoPassword)
             return
         }
         security.copySensitiveSecret(secretPair.first, secretPair.second)

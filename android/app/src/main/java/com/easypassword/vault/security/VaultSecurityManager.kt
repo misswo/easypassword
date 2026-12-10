@@ -10,6 +10,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.easypassword.vault.data.VaultThemeId
+import com.easypassword.vault.ui.AppLanguage
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -25,6 +26,7 @@ class VaultSecurityManager(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "easypassword_prefs"
         private const val KEY_THEME = "theme"
+        private const val KEY_LANGUAGE = "language"
         private const val KEY_THEME_MIGRATED_CYBER = "theme_migrated_cyber"
         private const val KEY_SCREEN_PROTECT = "screen_protect"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
@@ -53,6 +55,10 @@ class VaultSecurityManager(private val context: Context) {
             .putString(KEY_THEME, value.key)
             .putBoolean(KEY_THEME_MIGRATED_CYBER, true)
             .apply()
+
+    var language: AppLanguage
+        get() = AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, AppLanguage.ZH.code))
+        set(value) = prefs.edit().putString(KEY_LANGUAGE, value.code).apply()
 
     var screenProtection: Boolean
         get() = prefs.getBoolean(KEY_SCREEN_PROTECT, true)

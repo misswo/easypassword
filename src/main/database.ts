@@ -6,9 +6,17 @@ import type {
   EntrySummary,
   GroupRecord,
   GroupType,
+  MfaLiveItem,
   SearchEntriesParams,
+  TotpLiveCode,
   UpdateEntryInput
 } from '../shared/types'
+import {
+  extractTotpFromExtraJson,
+  generateTotpCode,
+  mergeTotpIntoExtraJson,
+  sanitizeExtraJsonForRenderer
+} from './totp'
 
 const SCHEMA_VERSION = '1'
 
@@ -66,6 +74,7 @@ function mapGroupRow(row: RawGroupRow): GroupRecord {
 }
 
 function mapEntryRow(row: RawEntryRow): EntrySummary {
+  const hasTotp = extractTotpFromExtraJson(row.extra_json) !== null
   return {
     id: row.id,
     groupId: row.group_id,
@@ -77,8 +86,9 @@ function mapEntryRow(row: RawEntryRow): EntrySummary {
     port: row.port,
     username: row.username,
     hasPassword: Boolean(row.has_password),
+    hasTotp,
     notes: row.notes,
-    extraJson: row.extra_json,
+    extraJson: sanitizeExtraJsonForRenderer(row.extra_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -423,6 +433,7 @@ export class VaultDatabase {
     if (!title) throw new Error('名称不能为空')
 
     const now = Date.now()
+    const mergedExtra = mergeTotpIntoExtraJson(input.extraJson ?? '{}', input.totpInput)
     const info = db
       .prepare(
         `
@@ -440,7 +451,7 @@ export class VaultDatabase {
         (input.username ?? '').trim(),
         input.password ?? '',
         input.notes ?? '',
-        input.extraJson ?? '{}',
+        mergedExtra,
         now,
         now
       )
@@ -455,6 +466,12 @@ export class VaultDatabase {
     const title = input.title.trim()
     if (!title) throw new Error('名称不能为空')
 
+    const existingRow = db
+      .prepare('SELECT extra_json FROM entries WHERE id = ?')
+      .get(input.id) as { extra_json: string } | undefined
+    if (!existingRow) throw new Error('条目不存在')
+
+    const mergedExtra = mergeTotpIntoExtraJson(existingRow.extra_json, input.totpInput)
     const now = Date.now()
     if (input.password !== undefined) {
       db.prepare(
@@ -473,7 +490,7 @@ export class VaultDatabase {
         (input.username ?? '').trim(),
         input.password,
         input.notes ?? '',
-        input.extraJson ?? '{}',
+        mergedExtra,
         now,
         input.id
       )
@@ -493,7 +510,7 @@ export class VaultDatabase {
         input.port ?? null,
         (input.username ?? '').trim(),
         input.notes ?? '',
-        input.extraJson ?? '{}',
+        mergedExtra,
         now,
         input.id
       )
@@ -520,6 +537,81 @@ export class VaultDatabase {
     return row ?? null
   }
 
+  public getEntryTotpCode(id: number): TotpLiveCode | null {
+    const db = this.requireDb()
+    const row = db
+      .prepare('SELECT extra_json FROM entries WHERE id = ?')
+      .get(id) as { extra_json: string } | undefined
+    if (!row) return null
+    const cfg = extractTotpFromExtraJson(row.extra_json)
+    if (!cfg) return null
+    return generateTotpCode(cfg)
+  }
+
+  public getEntryTotpForCopy(id: number): { title: string; code: string } | null {
+    const db = this.requireDb()
+    const row = db
+      .prepare('SELECT title, extra_json FROM entries WHERE id = ?')
+      .get(id) as { title: string; extra_json: string } | undefined
+    if (!row) return null
+    const cfg = extractTotpFromExtraJson(row.extra_json)
+    if (!cfg) return null
+    return { title: row.title, code: generateTotpCode(cfg).code }
+  }
+
+  public listMfaLiveItems(): MfaLiveItem[] {
+    const db = this.requireDb()
+    const rows = db
+      .prepare(
+        `
+        SELECT
+          e.id, e.group_id, g.name AS group_name, g.type AS group_type,
+          e.title, e.username, e.url, e.host, e.extra_json
+        FROM entries e
+        INNER JOIN groups g ON g.id = e.group_id
+        WHERE e.extra_json LIKE '%"totp"%'
+        ORDER BY e.updated_at DESC, e.id DESC
+        `
+      )
+      .all() as Array<{
+      id: number
+      group_id: number
+      group_name: string
+      group_type: GroupType
+      title: string
+      username: string
+      url: string
+      host: string
+      extra_json: string
+    }>
+
+    const now = Date.now()
+    const items: MfaLiveItem[] = []
+    for (const r of rows) {
+      const cfg = extractTotpFromExtraJson(r.extra_json)
+      if (!cfg) continue
+      try {
+        const live = generateTotpCode(cfg, now)
+        items.push({
+          entryId: r.id,
+          groupId: r.group_id,
+          groupName: r.group_name,
+          groupType: r.group_type,
+          title: r.title,
+          username: r.username,
+          url: r.url,
+          host: r.host,
+          code: live.code,
+          remainingSeconds: live.remainingSeconds,
+          period: live.period
+        })
+      } catch {
+        // skip corrupted secret safely
+      }
+    }
+    return items
+  }
+
   /**
    * Main-process-only batch import inside a single atomic transaction.
    */
@@ -533,6 +625,7 @@ export class VaultDatabase {
       port?: number | null
       username?: string
       password?: string
+      totpInput?: string
       notes?: string
       extraJson?: string
     }>,
@@ -549,7 +642,7 @@ export class VaultDatabase {
     )
     const existsStmt = db.prepare(
       `
-      SELECT id, password FROM entries
+      SELECT id, password, extra_json FROM entries
       WHERE group_id = ?
         AND LOWER(title) = LOWER(?)
         AND LOWER(username) = LOWER(?)
@@ -560,6 +653,9 @@ export class VaultDatabase {
     )
     const backfillPasswordStmt = db.prepare(
       'UPDATE entries SET password = ?, updated_at = ? WHERE id = ?'
+    )
+    const backfillExtraStmt = db.prepare(
+      'UPDATE entries SET extra_json = ?, updated_at = ? WHERE id = ?'
     )
     const insertEntryStmt = db.prepare(
       `
@@ -615,15 +711,24 @@ export class VaultDatabase {
         const username = (raw.username ?? '').trim()
         const password = raw.password ?? ''
         const notes = raw.notes ?? ''
-        const extraJson = raw.extraJson ?? '{}'
+        const extraJson = mergeTotpIntoExtraJson(raw.extraJson ?? '{}', raw.totpInput)
 
         if (skipDuplicates) {
           const dup = existsStmt.get(groupId, title, username, host, url) as
-            | { id: number; password: string }
+            | { id: number; password: string; extra_json: string }
             | undefined
           if (dup) {
+            let updated = false
             if (!dup.password && password) {
               backfillPasswordStmt.run(password, now, dup.id)
+              updated = true
+            }
+            if (raw.totpInput && extractTotpFromExtraJson(dup.extra_json) === null) {
+              const merged = mergeTotpIntoExtraJson(dup.extra_json, raw.totpInput)
+              backfillExtraStmt.run(merged, now, dup.id)
+              updated = true
+            }
+            if (updated) {
               importedCount += 1
             } else {
               skippedCount += 1
@@ -666,6 +771,7 @@ export class VaultDatabase {
     port: number | null
     username: string
     password: string
+    totpSecret: string
     notes: string
     updatedAt: number
   }> {
@@ -682,6 +788,7 @@ export class VaultDatabase {
           e.port,
           e.username,
           e.password,
+          e.extra_json,
           e.notes,
           e.updated_at
         FROM entries e
@@ -698,6 +805,7 @@ export class VaultDatabase {
       port: number | null
       username: string
       password: string
+      extra_json: string
       notes: string
       updated_at: number
     }>
@@ -711,6 +819,7 @@ export class VaultDatabase {
       port: r.port,
       username: r.username,
       password: r.password,
+      totpSecret: extractTotpFromExtraJson(r.extra_json)?.secret ?? '',
       notes: r.notes,
       updatedAt: r.updated_at
     }))

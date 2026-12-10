@@ -2,6 +2,7 @@ package com.easypassword.vault.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,14 +33,17 @@ fun UnlockScreen(
     biometricExpiresAt: Long?,
     biometricTtlMinutes: Int,
     currentTheme: VaultThemeId,
+    currentLanguage: AppLanguage,
     errorMessage: String?,
     onChangeTheme: (VaultThemeId) -> Unit,
+    onChangeLanguage: (AppLanguage) -> Unit,
     onUnlock: (password: String, enableBiometric: Boolean) -> Unit,
     onCreateVault: (password: String, enableBiometric: Boolean) -> Unit,
     onBiometricUnlockClick: () -> Unit,
     onImportDbClick: () -> Unit
 ) {
     val palette = LocalVaultPalette.current
+    val s = LocalAppStrings.current
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -63,11 +67,33 @@ fun UnlockScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Theme quick switcher pills
+            // Language + Theme quick switcher pills
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 24.dp)
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 24.dp)
             ) {
+                Surface(
+                    onClick = {
+                        onChangeLanguage(
+                            if (currentLanguage == AppLanguage.ZH) AppLanguage.EN else AppLanguage.ZH
+                        )
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.accentSoft,
+                    border = BorderStroke(1.dp, palette.accent)
+                ) {
+                    Text(
+                        text = if (currentLanguage == AppLanguage.ZH) "EN" else "中文",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
                 VaultThemeId.entries.forEach { t ->
                     val active = t == currentTheme
                     Surface(
@@ -80,10 +106,12 @@ fun UnlockScreen(
                         )
                     ) {
                         Text(
-                            text = t.label,
+                            text = s.themeLabels[t] ?: t.label,
                             fontSize = 12.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) palette.accent else palette.textSecondary,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -135,11 +163,7 @@ fun UnlockScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (isInitialized) {
-                            "Android 安卓版 · 安全、便捷的本地密码管家"
-                        } else {
-                            "Android 安卓版 · 可直接导入 Windows 端 vault.db"
-                        },
+                        text = if (isInitialized) s.unlockSubtitleInit else s.unlockSubtitleNew,
                         fontSize = 12.sp,
                         color = palette.textMuted
                     )
@@ -181,7 +205,7 @@ fun UnlockScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("指纹一键解锁", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(s.biometricUnlockBtn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 if (biometricExpiresAt != null) {
                                     val remMin = max(
@@ -191,12 +215,12 @@ fun UnlockScreen(
                                     val remText = if (remMin >= 60) {
                                         val h = remMin / 60
                                         val m = remMin % 60
-                                        if (m > 0) "${h}小时${m}分" else "${h}小时"
+                                        if (m > 0) s.fmtHoursMins(h, m) else s.fmtHours(h)
                                     } else {
-                                        "${remMin}分钟"
+                                        s.fmtMins(remMin)
                                     }
                                     Text(
-                                        text = "剩余 $remText · 解锁自动续期",
+                                        text = s.remainingRenew(remText),
                                         fontSize = 10.sp
                                     )
                                 }
@@ -212,14 +236,14 @@ fun UnlockScreen(
                             password = it
                             localError = null
                         },
-                        label = { Text(if (isInitialized) "主密码" else "设置主密码（至少 6 位）") },
+                        label = { Text(if (isInitialized) s.masterPasswordLabel else s.setMasterPasswordLabel) },
                         singleLine = true,
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
                                     imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = "切换显示密码"
+                                    contentDescription = null
                                 )
                             }
                         },
@@ -235,7 +259,7 @@ fun UnlockScreen(
                                 confirmPassword = it
                                 localError = null
                             },
-                            label = { Text("确认主密码") },
+                            label = { Text(s.confirmPasswordLabel) },
                             singleLine = true,
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             shape = RoundedCornerShape(14.dp),
@@ -251,12 +275,12 @@ fun UnlockScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         val ttlLabel = if (biometricTtlMinutes >= 60 && biometricTtlMinutes % 60 == 0) {
-                            "${biometricTtlMinutes / 60} 小时"
+                            s.fmtHours(biometricTtlMinutes / 60)
                         } else {
-                            "$biometricTtlMinutes 分钟"
+                            s.fmtMins(biometricTtlMinutes)
                         }
                         Text(
-                            text = "启用指纹快捷解锁（${ttlLabel}内自动续期）",
+                            text = s.enableBiometricLabel(ttlLabel),
                             fontSize = 12.sp,
                             color = palette.textSecondary,
                             modifier = Modifier.weight(1f)
@@ -273,14 +297,14 @@ fun UnlockScreen(
                         onClick = {
                             if (isInitialized) {
                                 if (password.isEmpty()) {
-                                    localError = "请输入主密码"
+                                    localError = s.errEnterPassword
                                 } else {
                                     onUnlock(password, enableBiometric)
                                 }
                             } else {
                                 when {
-                                    password.length < 6 -> localError = "主密码请至少输入 6 位字符"
-                                    password != confirmPassword -> localError = "两次输入的主密码不一致"
+                                    password.length < 6 -> localError = s.errMinPassword
+                                    password != confirmPassword -> localError = s.errPasswordMismatch
                                     else -> onCreateVault(password, enableBiometric)
                                 }
                             }
@@ -295,7 +319,7 @@ fun UnlockScreen(
                         )
                     ) {
                         Text(
-                            text = if (isInitialized) "解锁金库" else "创建加密金库",
+                            text = if (isInitialized) s.unlockBtn else s.createVaultBtn,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -314,7 +338,7 @@ fun UnlockScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (isInitialized) "从本地/网盘替换 vault.db" else "导入 Windows 端的 vault.db",
+                            text = if (isInitialized) s.importReplaceDb else s.importWindowsDb,
                             fontSize = 13.sp,
                             color = palette.accent,
                             fontWeight = FontWeight.Medium

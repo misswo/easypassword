@@ -8,16 +8,21 @@ import {
   Lock,
   Plus,
   Settings,
+  ShieldCheck,
   Terminal,
   Zap
 } from 'lucide-react'
 import type { GroupRecord, GroupType } from '@shared/types'
+import { localizeGroupName, useI18n } from '../i18n'
 
 interface SidebarProps {
   groups: GroupRecord[]
   totalCount: number
+  mfaCount: number
+  mfaViewActive: boolean
   selectedGroupId: number | null
   onSelectGroup: (groupId: number | null) => void
+  onSelectMfaView: () => void
   onCreateGroup: (name: string, type: GroupType) => Promise<void>
   onLock: () => void
   onOpenImportExport: () => void
@@ -42,13 +47,17 @@ export function getGroupIcon(type: GroupType): React.ReactNode {
 export const Sidebar: React.FC<SidebarProps> = ({
   groups,
   totalCount,
+  mfaCount,
+  mfaViewActive,
   selectedGroupId,
   onSelectGroup,
+  onSelectMfaView,
   onCreateGroup,
   onLock,
   onOpenImportExport,
   onOpenSettings
 }) => {
+  const { lang, t } = useI18n()
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<GroupType>('web')
@@ -75,13 +84,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="text-[11px] font-semibold uppercase tracking-wider"
             style={{ color: 'var(--ep-text-muted)' }}
           >
-            金库分类
+            {t.vaultCategories}
           </span>
           <button
             onClick={() => setAdding((v) => !v)}
             className="p-1 rounded-md transition-colors hover:bg-black/5 cursor-pointer"
             style={{ color: 'var(--ep-text-muted)' }}
-            title="新建分组"
+            title={t.newGroupTip}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -90,25 +99,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           onClick={() => onSelectGroup(null)}
           className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
-            selectedGroupId === null ? 'ep-sidebar-active' : ''
+            !mfaViewActive && selectedGroupId === null ? 'ep-sidebar-active' : ''
           }`}
           style={{
-            backgroundColor: selectedGroupId === null ? 'var(--ep-accent-soft)' : 'transparent',
-            color: selectedGroupId === null ? 'var(--ep-accent)' : 'var(--ep-text-sub)',
-            fontWeight: selectedGroupId === null ? 600 : 500
+            backgroundColor:
+              !mfaViewActive && selectedGroupId === null ? 'var(--ep-accent-soft)' : 'transparent',
+            color:
+              !mfaViewActive && selectedGroupId === null ? 'var(--ep-accent)' : 'var(--ep-text-sub)',
+            fontWeight: !mfaViewActive && selectedGroupId === null ? 600 : 500
           }}
         >
           <span className="flex items-center gap-2.5 truncate">
             <Layers className="w-4 h-4 shrink-0" />
-            <span className="truncate">全部条目</span>
+            <span className="truncate">{t.allEntries}</span>
           </span>
           <span className="tabular-nums text-xs opacity-80">{totalCount}</span>
+        </button>
+
+        <button
+          onClick={onSelectMfaView}
+          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
+            mfaViewActive ? 'ep-sidebar-active' : ''
+          }`}
+          style={{
+            backgroundColor: mfaViewActive ? 'var(--ep-accent-soft)' : 'transparent',
+            color: mfaViewActive ? 'var(--ep-accent)' : 'var(--ep-text-sub)',
+            fontWeight: mfaViewActive ? 600 : 500
+          }}
+        >
+          <span className="flex items-center gap-2.5 truncate">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.mfaNav}</span>
+          </span>
+          <span className="tabular-nums text-xs opacity-80">{mfaCount}</span>
         </button>
 
         <div className="my-1.5" style={{ borderTop: '1px solid var(--ep-border)' }} />
 
         {groups.map((group) => {
-          const active = selectedGroupId === group.id
+          const active = !mfaViewActive && selectedGroupId === group.id
           return (
             <button
               key={group.id}
@@ -124,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="flex items-center gap-2.5 truncate">
                 {getGroupIcon(group.type)}
-                <span className="truncate">{group.name}</span>
+                <span className="truncate">{localizeGroupName(group.name, lang)}</span>
               </span>
               <span className="tabular-nums text-xs opacity-80">{group.entryCount}</span>
             </button>
@@ -144,7 +173,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="新分组名称"
+              placeholder={t.newGroupPlaceholder}
               autoFocus
               className="w-full px-2.5 py-1.5 rounded-lg text-xs outline-none"
               style={{
@@ -163,11 +192,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 color: 'var(--ep-text)'
               }}
             >
-              <option value="web">网站模板</option>
-              <option value="mysql">MySQL 模板</option>
-              <option value="ssh">SSH 模板</option>
-              <option value="redis">Redis 模板</option>
-              <option value="other">其他模板</option>
+              <option value="web">{t.groupTemplates.web}</option>
+              <option value="mysql">{t.groupTemplates.mysql}</option>
+              <option value="ssh">{t.groupTemplates.ssh}</option>
+              <option value="redis">{t.groupTemplates.redis}</option>
+              <option value="other">{t.groupTemplates.other}</option>
             </select>
             <div className="flex items-center justify-end gap-1.5">
               <button
@@ -176,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="px-2 py-1 rounded-md text-xs cursor-pointer"
                 style={{ color: 'var(--ep-text-muted)' }}
               >
-                取消
+                {t.cancel}
               </button>
               <button
                 type="submit"
@@ -186,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   color: 'var(--ep-accent-text)'
                 }}
               >
-                添加
+                {t.add}
               </button>
             </div>
           </form>
@@ -203,7 +232,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
         >
           <ArrowDownUp className="w-3.5 h-3.5" />
-          导入 / 导出中心
+          {t.importExportCenter}
         </button>
         <button
           onClick={onLock}
@@ -215,7 +244,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
         >
           <Lock className="w-3.5 h-3.5" />
-          立即锁定金库
+          {t.lockVaultNow}
         </button>
         <button
           onClick={onOpenSettings}
@@ -223,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           style={{ color: 'var(--ep-text-muted)' }}
         >
           <Settings className="w-3.5 h-3.5" />
-          安全与外观设置
+          {t.securityAppearanceSettings}
         </button>
       </div>
     </aside>

@@ -11,6 +11,7 @@ English | [简体中文](./README.zh-CN.md)
 ![SQLCipher](https://img.shields.io/badge/SQLCipher-4-0F80CC)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-100%25%20Offline-10B981)
+![i18n](https://img.shields.io/badge/i18n-English%20%7C%20%E4%B8%AD%E6%96%87-6366F1)
 
 </div>
 
@@ -57,7 +58,14 @@ Both the **Windows desktop app** (Electron + React + TypeScript) and the **Andro
 - **Global Fuzzy Search** (`Ctrl + K`): Case-insensitive escaped `LIKE` search across `title`, `url`, `host`, `username`, and `notes`.
 - **Keyboard Shortcuts**: `Ctrl + K` (Search), `Ctrl + N` (New Entry), `Ctrl + L` (Lock Vault).
 
-### 2. Multi-Source Import & Encrypted Excel Export
+### 2. Built-In MFA / 2FA Authenticator (RFC 6238 TOTP)
+- **Dual Access**:
+  - **Embedded in Entry Details**: Live 6-digit TOTP code with a 30-second countdown bar and one-click copy right below the password field.
+  - **Dedicated MFA Management View**: Standalone **MFA** view in the sidebar (Windows) / top tab (Android) showing all MFA-enabled accounts in one screen without digging through individual websites.
+- **Easy Setup**: Paste either a raw Base32 secret (e.g. `JBSWY3DPEHPK3PXP`) or a full `otpauth://totp/...` URI.
+- **Zero-Migration & Main-Process Isolated**: Stored encrypted inside `entries.extra_json` (100% compatible with existing `vault.db`); TOTP secrets are computed strictly in the main process and never exposed to renderer lists.
+
+### 3. Multi-Source Import & Encrypted Excel Export
 All parsing and file I/O execute strictly inside the **Electron main process** so bulk plaintext passwords never enter the renderer.
 
 | Source | Format | Capabilities |
@@ -66,11 +74,11 @@ All parsing and file I/O execute strictly inside the **Electron main process** s
 | **Another Redis Desktop Manager** | `.ano` | Full auto Base64 + JSON decode, including `auth` password & SSH tunnel info |
 | **FinalShell** | Directory / `.json` | Recursive folder scan, preserves folder path in notes, skips deleted items, auto-decrypts passwords |
 | **Navicat** | `.ncx` | XML parse, preserves SSH tunnel info, auto-decrypts Navicat 12+ AES-128-CBC passwords |
-| **Excel** | `.xlsx` | Bidirectional import & export with optional **AES-256-GCM + PBKDF2-SHA256** password cell encryption (`EPENC1:`) |
+| **Excel** | `.xlsx` | Bidirectional import & export (including **MFA / TOTP** column) with optional **AES-256-GCM + PBKDF2-SHA256** encryption (`EPENC1:`) |
 
 - **Smart Deduplication & Backfill**: Re-importing skips existing duplicates and automatically backfills empty passwords if decrypted credentials become available.
 
-### 3. Security-First Architecture
+### 4. Security-First Architecture
 - **SQLCipher 4 Standard Encryption**: Uses SQLCipher 4 default parameters with single-file `DELETE` journal mode (no `-wal`/`-shm` sidecar files) for safe manual cloud-drive transfer.
 - **Process Isolation (Windows)**: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Main process holds the database handle and key; list queries never return plaintext passwords to the renderer.
 - **Zero Network Permission (Android)**: `AndroidManifest.xml` intentionally omits `android.permission.INTERNET` and disables cloud backup.
@@ -82,12 +90,13 @@ All parsing and file I/O execute strictly inside the **Electron main process** s
   - Configurable TTL (**2 hours default**, 30m – 24h) that auto-renews on unlock and auto-purges upon expiration.
 - **Anti-Screenshot & Auto-Lock**: Window content protection (`setContentProtection` on Windows, `FLAG_SECURE` on Android) enabled by default, plus idle timeout and OS lock/sleep auto-lock.
 
-### 4. Four Built-In Modern Themes
-Switch instantly from the titlebar or settings on both Windows and Android:
-1. **Cyber Obsidian (Default)** — Dark glassmorphic aurora aesthetic with neon gradient highlights & breathing active borders.
-2. **Nordic Porcelain** — Clean, airy light porcelain theme.
-3. **Obsidian Frost** — Minimalist charcoal dark theme.
-4. **Vault Emerald** — Deep evergreen & champagne-gold private vault theme.
+### 5. Four Built-In Modern Themes & Bilingual i18n (EN / 中文)
+- **Instant Language Switching**: Full **English / Simplified Chinese** support on both Windows and Android. Switch in real time via the `EN / 中文` pill in the top bar or in **Settings** (persisted automatically, no restart required). Built-in group names (`Websites` / `Other`) localize dynamically without modifying `vault.db`.
+- **4 Switchable Themes** (synchronized across Windows & Android):
+  1. **Cyber Obsidian (Default)** — Dark glassmorphic aurora aesthetic with neon gradient highlights & breathing active borders.
+  2. **Nordic Porcelain** — Clean, airy light porcelain theme.
+  3. **Obsidian Frost** — Minimalist charcoal dark theme.
+  4. **Vault Emerald** — Deep evergreen & champagne-gold private vault theme.
 
 ---
 
@@ -158,6 +167,7 @@ easypassword/
 │   ├── main/
 │   │   ├── index.ts                 # Electron BrowserWindow & lifecycle
 │   │   ├── database.ts              # SQLCipher 4 engine & CRUD/search/batch import
+│   │   ├── totp.ts                  # RFC 6238 TOTP / MFA code generator
 │   │   ├── security.ts              # safeStorage sliding TTL, 30s clipboard, auto-lock
 │   │   ├── importers.ts             # Chrome/ARDM/FinalShell/Navicat/Encrypted Excel
 │   │   └── ipc.ts                   # Narrow IPC handlers

@@ -3,6 +3,8 @@ package com.easypassword.vault.data
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import com.easypassword.vault.security.TotpGenerator
+import com.easypassword.vault.security.TotpLiveCode
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import java.io.File
 
@@ -302,6 +304,7 @@ class VaultDatabaseManager(private val context: Context) {
         val result = mutableListOf<EntrySummary>()
         database.rawQuery(sql, args.toTypedArray()).use { c ->
             while (c.moveToNext()) {
+                val rawExtra = c.getString(11)
                 result += EntrySummary(
                     id = c.getLong(0),
                     groupId = c.getLong(1),
@@ -313,8 +316,9 @@ class VaultDatabaseManager(private val context: Context) {
                     port = if (c.isNull(7)) null else c.getInt(7),
                     username = c.getString(8),
                     hasPassword = c.getInt(9) == 1,
+                    hasTotp = TotpGenerator.extractFromExtraJson(rawExtra) != null,
                     notes = c.getString(10),
-                    extraJson = c.getString(11),
+                    extraJson = "{}",
                     createdAt = c.getLong(12),
                     updatedAt = c.getLong(13)
                 )
@@ -329,6 +333,14 @@ class VaultDatabaseManager(private val context: Context) {
         require(title.isNotEmpty()) { "名称不能为空" }
         val now = System.currentTimeMillis()
 
+        val existingExtra = if (input.id != null) {
+            database.rawQuery("SELECT extra_json FROM entries WHERE id = ?", arrayOf(input.id.toString()))
+                .use { c -> if (c.moveToFirst()) c.getString(0) else "{}" }
+        } else {
+            input.extraJson
+        }
+        val mergedExtra = TotpGenerator.mergeIntoExtraJson(existingExtra, input.totpInput, input.removeTotp)
+
         val cv = ContentValues().apply {
             put("group_id", input.groupId)
             put("title", title)
@@ -338,7 +350,7 @@ class VaultDatabaseManager(private val context: Context) {
             put("username", input.username.trim())
             if (input.password != null) put("password", input.password)
             put("notes", input.notes)
-            put("extra_json", input.extraJson)
+            put("extra_json", mergedExtra)
             put("updated_at", now)
         }
 
@@ -364,6 +376,16 @@ class VaultDatabaseManager(private val context: Context) {
         database.rawQuery("SELECT title, password FROM entries WHERE id = ?", arrayOf(id.toString()))
             .use { c ->
                 return if (c.moveToFirst()) c.getString(0) to c.getString(1) else null
+            }
+    }
+
+    fun getEntryTotpCode(id: Long): TotpLiveCode? {
+        val database = requireDb()
+        database.rawQuery("SELECT extra_json FROM entries WHERE id = ?", arrayOf(id.toString()))
+            .use { c ->
+                if (!c.moveToFirst()) return null
+                val cfg = TotpGenerator.extractFromExtraJson(c.getString(0)) ?: return null
+                return TotpGenerator.generate(cfg)
             }
     }
 }

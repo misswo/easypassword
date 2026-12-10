@@ -14,6 +14,7 @@ export interface ParsedImportEntry {
   port?: number | null
   username?: string
   password?: string
+  totpInput?: string
   notes?: string
   extraJson?: string
 }
@@ -676,6 +677,7 @@ export async function parseExcelFile(
   const colPort = findCol(['端口', 'port'])
   const colUser = findCol(['用户名', '账号', '用户', 'username', 'user', 'account'])
   const colPass = findCol(['密码', 'password', 'pass'])
+  const colMfa = findCol(['mfa 密钥', 'mfa密钥', 'mfa', 'totp', '2fa', '动态验证码密钥', 'totp_secret'])
   const colNotes = findCol(['备注', '说明', 'notes', 'note', 'ssh'])
 
   if (colTitle === -1 && colUrl === -1 && colHost === -1) {
@@ -699,6 +701,12 @@ export async function parseExcelFile(
     const password = rawPassword.startsWith(EXCEL_ENC_PREFIX)
       ? decryptExcelPassword(rawPassword.trim(), (decryptKey ?? '').trim())
       : rawPassword
+    const rawMfa = get(colMfa).trim()
+    const totpInput = rawMfa
+      ? rawMfa.startsWith(EXCEL_ENC_PREFIX)
+        ? decryptExcelPassword(rawMfa, (decryptKey ?? '').trim())
+        : rawMfa
+      : undefined
     const notes = get(colNotes).trim()
     let title = get(colTitle).trim()
 
@@ -720,6 +728,7 @@ export async function parseExcelFile(
       port,
       username,
       password,
+      totpInput,
       notes
     })
   }
@@ -741,6 +750,7 @@ export async function writeEntriesToExcel(
     port: number | null
     username: string
     password: string
+    totpSecret?: string
     notes: string
     updatedAt: number
   }>,
@@ -763,6 +773,7 @@ export async function writeEntriesToExcel(
     { header: '端口', key: 'port', width: 10 },
     { header: '用户名', key: 'username', width: 22 },
     { header: '密码', key: 'password', width: 24 },
+    { header: 'MFA 密钥', key: 'totpSecret', width: 26 },
     { header: '备注', key: 'notes', width: 38 },
     { header: '更新时间', key: 'updatedAt', width: 20 }
   ]
@@ -785,6 +796,7 @@ export async function writeEntriesToExcel(
 
   const cleanKey = (encryptKey ?? '').trim()
   for (const r of rows) {
+    const mfa = (r.totpSecret ?? '').trim()
     sheet.addRow({
       groupName: r.groupName,
       groupType: r.groupType,
@@ -794,6 +806,7 @@ export async function writeEntriesToExcel(
       port: r.port ?? '',
       username: r.username,
       password: cleanKey ? encryptExcelPassword(r.password, cleanKey) : r.password,
+      totpSecret: cleanKey && mfa ? encryptExcelPassword(mfa, cleanKey) : mfa,
       notes: r.notes,
       updatedAt: formatTs(r.updatedAt)
     })

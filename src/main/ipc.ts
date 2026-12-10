@@ -11,7 +11,9 @@ import type {
   GroupType,
   ImportResult,
   ImportSource,
+  MfaLiveItem,
   SearchEntriesParams,
+  TotpLiveCode,
   UpdateEntryInput,
   VaultStatus
 } from '../shared/types'
@@ -55,7 +57,8 @@ export function buildVaultStatus(db: VaultDatabase, configStore: ConfigStore): V
     rememberMeExpiresAt: canAutoUnlock ? cfg.rememberMeExpiresAt : null,
     autoLockMinutes: cfg.autoLockMinutes,
     screenProtection: cfg.screenProtection,
-    theme: cfg.theme
+    theme: cfg.theme,
+    language: cfg.language
   }
 }
 
@@ -340,6 +343,40 @@ export function registerIpcHandlers(deps: IpcDependencies): {
       }
     }
   )
+
+  // -------------------- MFA / TOTP (Main Process Only) --------------------
+  ipcMain.handle(
+    'mfa:get-code',
+    (_event, id: number): ActionResult<TotpLiveCode | null> => {
+      try {
+        autoLockMonitor.touch()
+        return { ok: true, data: db.getEntryTotpCode(id) }
+      } catch (err) {
+        return fail(err)
+      }
+    }
+  )
+
+  ipcMain.handle('mfa:list-live', (): ActionResult<MfaLiveItem[]> => {
+    try {
+      autoLockMonitor.touch()
+      return { ok: true, data: db.listMfaLiveItems() }
+    } catch (err) {
+      return fail(err)
+    }
+  })
+
+  ipcMain.handle('mfa:copy-code', (_event, id: number): ActionResult<void> => {
+    try {
+      autoLockMonitor.touch()
+      const res = db.getEntryTotpForCopy(id)
+      if (!res) return { ok: false, error: '该条目未配置 MFA 验证码' }
+      clipboardManager.copySecret(res.code, `${res.title} · MFA`, 30)
+      return { ok: true }
+    } catch (err) {
+      return fail(err)
+    }
+  })
 
   // -------------------- Import & Export (Main Process Only) --------------------
   ipcMain.handle(

@@ -50,6 +50,11 @@ const vaultApi: VaultBridgeApi = {
   clearClipboardNow: () => ipcRenderer.invoke('secret:clear-clipboard'),
   revealEntryPassword: (id: number) => ipcRenderer.invoke('secret:reveal-password', id),
 
+  // MFA / TOTP
+  getEntryTotpCode: (id: number) => ipcRenderer.invoke('mfa:get-code', id),
+  listMfaLiveItems: () => ipcRenderer.invoke('mfa:list-live'),
+  copyEntryTotp: (id: number) => ipcRenderer.invoke('mfa:copy-code', id),
+
   // Import & Export
   importFromSource: (source: ImportSource, skipDuplicates: boolean, excelDecryptKey?: string) =>
     ipcRenderer.invoke('transfer:import', source, skipDuplicates, excelDecryptKey),

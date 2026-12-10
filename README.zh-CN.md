@@ -11,6 +11,7 @@
 ![SQLCipher](https://img.shields.io/badge/SQLCipher-4-0F80CC)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-100%25%20%E7%BA%AF%E7%A6%BB%E7%BA%BF-10B981)
+![i18n](https://img.shields.io/badge/i18n-%E4%B8%AD%E6%96%87%20%7C%20English-6366F1)
 
 </div>
 
@@ -58,7 +59,14 @@
 - **全局模糊搜索（`Ctrl + K`）**：对 `名称 / 网址 / 主机 / 用户名 / 备注` 做大小写不敏感的转义 `LIKE` 搜索，支持含 `%`、`_` 字符。
 - **快捷操作**：列表悬停一键复制密码；支持 `Ctrl + K`（搜索）、`Ctrl + N`（新建）、`Ctrl + L`（立即锁定）。
 
-### 2. 多源一键导入 & 加密 Excel 导入导出
+### 2. 内置 MFA / 2FA 动态验证码（RFC 6238 TOTP）
+- **双入口体验**：
+  - **详情页内嵌**：密码卡片下方紧挨着实时跳动的 6 位动态验证码 + 30 秒倒计时条 + 一键复制，登录时“复制密码 → 复制验证码”一气呵成；
+  - **独立 MFA 集中管理**：左侧栏（Windows）/ 顶部专属 Tab（Android）提供独立的 **「动态验证码 (MFA)」** 聚合视图，一屏集中查看与复制所有带 MFA 的账号，无需逐个网站翻找。
+- **录入便捷**：支持直接粘贴 Base32 密钥（如 `JBSWY3DPEHPK3PXP`）或完整的 `otpauth://totp/...` 链接。
+- **零迁移且主进程隔离**：加密存入 `entries.extra_json`（完全兼容旧版 `vault.db`）；Windows 端仅在主进程内存中算码，渲染列表绝不接触原始 TOTP 密钥，双端同一份 `.db` 算码完全一致。
+
+### 3. 多源一键导入 & 加密 Excel 导入导出
 所有文件解析、解密与批量入库均在 **Electron 主进程**内完成，渲染界面绝不接触批量明文密码。
 
 | 数据来源 | 文件格式 | 支持能力 |
@@ -67,11 +75,11 @@
 | **Another Redis Desktop Manager** | `.ano` | 全自动 Base64 + JSON 解码，自动导入 `auth` 密码及 SSH 隧道/集群备注 |
 | **FinalShell** | 目录 / `.json` | 支持直接选择整个导出目录递归扫描，自动保留子目录名到备注、跳过已删除项、自动解密密码 |
 | **Navicat** | `.ncx` | 解析 XML 连接并保留 SSH 隧道信息，自动解密 Navicat 12+（AES-128-CBC）密码 |
-| **Excel 表格** | `.xlsx` | 双向导入导出；导出支持可选 **AES-256-GCM + PBKDF2-SHA256** 加密密码列（`EPENC1:` 前缀），支持自动生成或手填密钥，导入时凭密钥解密还原 |
+| **Excel 表格** | `.xlsx` | 双向导入导出（完整包含 **MFA / TOTP 密钥列**）；导出支持可选 **AES-256-GCM + PBKDF2-SHA256** 加密密码与 MFA 列（`EPENC1:` 前缀），支持自动生成或手填密钥，导入时凭密钥解密还原 |
 
 - **防重复与空密码补全**：默认自动跳过已存在的重复条目；若旧条目密码为空而新导入文件含解密密码，会自动补全密码而不会产生重复数据。
 
-### 3. 安全设计亮点
+### 4. 安全设计亮点
 - **SQLCipher 4 标准加密**：采用 SQLCipher 4 默认参数 + 单文件 `DELETE` 日志模式（不生成 `-wal/-shm` 伴生文件），手动网盘搬运零损坏风险。
 - **主进程持钥与窄接口隔离（Windows）**：启用 `contextIsolation`、`sandbox`，禁用 `nodeIntegration`；列表查询不返回明文密码，复制密码由主进程直接写入系统剪贴板。
 - **零网络权限（Android）**：`AndroidManifest.xml` 彻底不申请 `INTERNET` 权限，并禁用系统云备份。
@@ -83,12 +91,13 @@
   - 默认 **2 小时滑动有效期**（可在 30 分钟 ~ 24 小时之间自由调整），有效期内一键解锁自动续期，超期自动销毁本机缓存并强制重输主密码。
 - **防截屏 & 自动锁定**：默认开启窗口防截屏（Windows `setContentProtection` / Android `FLAG_SECURE`），支持闲置超时及系统锁屏/休眠自动锁定。
 
-### 4. 四套内置现代主题（双端同步）
-可在顶栏或设置中一键秒切：
-1. **赛博极光（默认）** — 暗黑玻璃态 + 蓝紫翡翠极光弥散 + 霓虹渐变按钮与呼吸发光边框
-2. **极简瓷白** — 清爽通透的浅灰瓷白画布
-3. **暗夜极简** — Linear / Raycast 风格深炭黑护眼主题
-4. **深邃金库** — 深墨绿炭灰 + 香槟金私人金库质感
+### 5. 四套现代主题 & 双端中英文国际化
+- **中英文实时一键切换（i18n）**：Windows 与 Android 双端均内置完整 **简体中文 / English** 双语词典，点击顶栏 `EN / 中文` 胶囊或进入 **「设置」** 即可零重启实时切换并自动记住偏好；内置默认分组（`网站` / `其他`）在英文模式下自动显示为 `Websites` / `Other`，**绝不改动底层 `vault.db` 数据**。
+- **四套现代主题（双端同步）**：
+  1. **赛博极光（默认）** — 暗黑玻璃态 + 蓝紫翡翠极光弥散 + 霓虹渐变按钮与呼吸发光边框
+  2. **极简瓷白** — 清爽通透的浅灰瓷白画布
+  3. **暗夜极简** — Linear / Raycast 风格深炭黑护眼主题
+  4. **深邃金库** — 深墨绿炭灰 + 香槟金私人金库质感
 
 ---
 
@@ -159,6 +168,7 @@ easypassword/
 │   ├── main/
 │   │   ├── index.ts                 # Electron 主窗口与安全生命周期
 │   │   ├── database.ts              # SQLCipher 4 封装、CRUD、模糊搜索与批量入库
+│   │   ├── totp.ts                  # RFC 6238 TOTP / MFA 动态验证码引擎
 │   │   ├── security.ts              # safeStorage 滑动续期、30s 剪贴板、自动锁定
 │   │   ├── importers.ts             # Chrome/ARDM/FinalShell/Navicat/加密 Excel 引擎
 │   │   └── ipc.ts                   # 主进程窄 IPC 处理器

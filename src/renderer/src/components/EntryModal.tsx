@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Eye, EyeOff, RefreshCw, X } from 'lucide-react'
 import type { CreateEntryInput, EntrySummary, GroupRecord, UpdateEntryInput } from '@shared/types'
+import { localizeGroupName, useI18n } from '../i18n'
 
 interface EntryModalProps {
   open: boolean
@@ -28,6 +29,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   onSaveCreate,
   onSaveUpdate
 }) => {
+  const { lang, t } = useI18n()
   const [groupId, setGroupId] = useState<number>(defaultGroupId ?? groups[0]?.id ?? 1)
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
@@ -37,6 +39,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const [password, setPassword] = useState('')
   const [passwordTouched, setPasswordTouched] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [totpInput, setTotpInput] = useState('')
+  const [totpTouched, setTotpTouched] = useState(false)
+  const [removeExistingTotp, setRemoveExistingTotp] = useState(false)
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +59,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       setUsername(editingEntry.username)
       setPassword('')
       setPasswordTouched(false)
+      setTotpInput('')
+      setTotpTouched(false)
+      setRemoveExistingTotp(false)
       setNotes(editingEntry.notes)
     } else {
       const initialGroup = groups.find((g) => g.id === defaultGroupId) ?? groups[0]
@@ -73,6 +81,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       setUsername('')
       setPassword('')
       setPasswordTouched(true)
+      setTotpInput('')
+      setTotpTouched(false)
+      setRemoveExistingTotp(false)
       setNotes('')
     }
   }, [open, editingEntry, defaultGroupId, groups])
@@ -97,12 +108,12 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!title.trim()) {
-      setError('请填写名称')
+      setError(t.errFillName)
       return
     }
     const parsedPort = port.trim() ? Number(port.trim()) : null
     if (parsedPort !== null && (Number.isNaN(parsedPort) || parsedPort <= 0 || parsedPort > 65535)) {
-      setError('端口号必须在 1 - 65535 之间')
+      setError(t.errPortRange)
       return
     }
 
@@ -110,6 +121,11 @@ export const EntryModal: React.FC<EntryModalProps> = ({
     setError(null)
     try {
       if (editingEntry) {
+        const nextTotp: string | null | undefined = removeExistingTotp
+          ? null
+          : totpTouched
+            ? totpInput.trim()
+            : undefined
         await onSaveUpdate({
           id: editingEntry.id,
           groupId,
@@ -119,6 +135,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           port: parsedPort,
           username: username.trim(),
           password: passwordTouched ? password : undefined,
+          totpInput: nextTotp,
           notes
         })
       } else {
@@ -130,6 +147,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           port: parsedPort,
           username: username.trim(),
           password,
+          totpInput: totpInput.trim() || undefined,
           notes
         })
       }
@@ -155,7 +173,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           style={{ borderBottom: '1px solid var(--ep-border)' }}
         >
           <h2 className="text-sm font-semibold" style={{ color: 'var(--ep-text)' }}>
-            {editingEntry ? '编辑凭据' : '新建凭据'}
+            {editingEntry ? t.editEntryTitle : t.newEntryTitle}
           </h2>
           <button
             onClick={onClose}
@@ -179,7 +197,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-                分类
+                {t.categoryLabel}
               </label>
               <select
                 value={groupId}
@@ -193,7 +211,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.name}
+                    {localizeGroupName(g.name, lang)}
                   </option>
                 ))}
               </select>
@@ -201,7 +219,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
             <div className="col-span-2">
               <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-                名称 *
+                {t.nameRequiredLabel}
               </label>
               <input
                 type="text"
@@ -209,10 +227,10 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
                   groupType === 'web'
-                    ? '例如：GitHub、阿里云控制台'
+                    ? t.placeholderWeb
                     : groupType === 'mysql'
-                      ? '例如：生产主库 OrderDB'
-                      : '例如：三楼门禁管理'
+                      ? t.placeholderMysql
+                      : t.placeholderOther
                 }
                 autoFocus
                 className="w-full px-3 py-2 rounded-xl text-xs outline-none"
@@ -228,7 +246,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           {showUrlField && (
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-                网站 URL
+                {t.websiteUrlLabel}
               </label>
               <input
                 type="text"
@@ -249,13 +267,13 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-                  主机地址 (Host / IP)
+                  {t.hostIpLabel}
                 </label>
                 <input
                   type="text"
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
-                  placeholder="10.0.12.45 或 db.internal"
+                  placeholder="10.0.12.45"
                   className="w-full px-3 py-2 rounded-xl text-xs font-mono outline-none"
                   style={{
                     backgroundColor: 'var(--ep-input-bg)',
@@ -266,7 +284,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-                  端口
+                  {t.portFieldLabel}
                 </label>
                 <input
                   type="text"
@@ -286,7 +304,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-              用户名 / 账号
+              {t.usernameLabel}
             </label>
             <input
               type="text"
@@ -305,7 +323,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-medium" style={{ color: 'var(--ep-text-sub)' }}>
-                {editingEntry ? '新密码（留空则保持原密码不变）' : '密码'}
+                {editingEntry ? t.newPasswordOptionalLabel : t.passwordLabel}
               </label>
               <button
                 type="button"
@@ -318,7 +336,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                 style={{ color: 'var(--ep-accent)' }}
               >
                 <RefreshCw className="w-3 h-3" />
-                生成强密码
+                {t.generateStrongPass}
               </button>
             </div>
             <div
@@ -335,7 +353,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   setPassword(e.target.value)
                   setPasswordTouched(true)
                 }}
-                placeholder={editingEntry ? '••••••••（未修改）' : '输入密码或点击右上角生成'}
+                placeholder={editingEntry ? t.passwordUnchangedPlaceholder : t.passwordInputPlaceholder}
                 className="w-full py-2 bg-transparent outline-none text-xs font-mono"
                 style={{ color: 'var(--ep-text)' }}
               />
@@ -351,18 +369,58 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           </div>
 
           <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-medium" style={{ color: 'var(--ep-text-sub)' }}>
+                {t.mfaSecretLabel}
+              </label>
+              {editingEntry?.hasTotp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRemoveExistingTotp((v) => !v)
+                    setTotpInput('')
+                    setTotpTouched(false)
+                  }}
+                  className="text-[11px] font-medium hover:underline cursor-pointer"
+                  style={{ color: removeExistingTotp ? 'var(--ep-accent)' : 'var(--ep-danger)' }}
+                >
+                  {removeExistingTotp ? t.undoRemoveMfa : t.removeBoundMfa}
+                </button>
+              )}
+            </div>
+            <input
+              type="text"
+              disabled={removeExistingTotp}
+              value={totpInput}
+              onChange={(e) => {
+                setTotpInput(e.target.value)
+                setTotpTouched(true)
+              }}
+              placeholder={
+                removeExistingTotp
+                  ? t.mfaWillBeRemoved
+                  : editingEntry?.hasTotp
+                    ? t.mfaAlreadyBound
+                    : t.mfaInputPlaceholder
+              }
+              className="w-full px-3 py-2 rounded-xl text-xs font-mono outline-none disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--ep-input-bg)',
+                border: '1px solid var(--ep-border-strong)',
+                color: 'var(--ep-text)'
+              }}
+            />
+          </div>
+
+          <div>
             <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ep-text-sub)' }}>
-              {groupType === 'mysql' ? '备注 / SSH 隧道信息' : '备注'}
+              {groupType === 'mysql' ? t.notesSshLabel : t.notesLabel}
             </label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={
-                groupType === 'mysql'
-                  ? '可填写 SSH 跳板机地址、端口、认证方式等说明...'
-                  : '补充说明、恢复码或注意事项...'
-              }
+              placeholder={groupType === 'mysql' ? t.notesSshPlaceholder : t.notesPlaceholder}
               className="w-full px-3 py-2 rounded-xl text-xs outline-none resize-none"
               style={{
                 backgroundColor: 'var(--ep-input-bg)',
@@ -382,18 +440,18 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                 color: 'var(--ep-text-sub)'
               }}
             >
-              取消
+              {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              className="ep-primary-btn px-5 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
               style={{
                 backgroundColor: 'var(--ep-accent)',
                 color: 'var(--ep-accent-text)'
               }}
             >
-              {saving ? '保存中...' : '保存条目'}
+              {saving ? t.saving : t.saveEntryBtn}
             </button>
           </div>
         </form>

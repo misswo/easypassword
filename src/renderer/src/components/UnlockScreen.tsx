@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Eye, EyeOff, FolderOpen, KeyRound } from 'lucide-react'
 import type { VaultStatus } from '@shared/types'
+import { useI18n } from '../i18n'
 
 interface UnlockScreenProps {
   status: VaultStatus
@@ -168,7 +169,25 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
   onUnlocked,
   onSelectVaultFile
 }) => {
+  const { t } = useI18n()
   const isSetup = !status.initialized
+
+  const formatRemainingI18n = (expiresAt: number | null): string => {
+    if (!expiresAt) return ''
+    const diffMin = Math.max(1, Math.ceil((expiresAt - Date.now()) / 60_000))
+    if (diffMin >= 60) {
+      const h = Math.floor(diffMin / 60)
+      const m = diffMin % 60
+      return m > 0 ? t.formatHoursMins(h, m) : t.formatHours(h)
+    }
+    return t.formatMins(diffMin)
+  }
+
+  const formatDurationI18n = (minutes: number): string => {
+    if (minutes >= 60 && minutes % 60 === 0) return t.formatHours(minutes / 60)
+    return t.formatMins(minutes)
+  }
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -190,18 +209,18 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
 
     if (isSetup) {
       if (password.length < 6) {
-        triggerShake('为了安全，主密码请至少输入 6 位字符')
+        triggerShake(t.errMinPassword)
         return
       }
       if (password !== confirmPassword) {
-        triggerShake('两次输入的主密码不一致')
+        triggerShake(t.errPasswordMismatch)
         return
       }
       setLoading(true)
       const res = await window.vault.setupVault(password, rememberMe)
       setLoading(false)
       if (!res.ok || !res.data) {
-        triggerShake(res.error ?? '创建金库失败')
+        triggerShake(res.error ?? t.errCreateFailed)
         return
       }
       setPassword('')
@@ -209,14 +228,14 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
       onUnlocked(res.data)
     } else {
       if (!password) {
-        triggerShake('请输入主密码')
+        triggerShake(t.errEnterPassword)
         return
       }
       setLoading(true)
       const res = await window.vault.unlockVault(password, rememberMe)
       setLoading(false)
       if (!res.ok || !res.data) {
-        triggerShake(res.error ?? '主密码错误')
+        triggerShake(res.error ?? t.errWrongPassword)
         return
       }
       setPassword('')
@@ -231,7 +250,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
     const res = await window.vault.unlockWithSavedKey()
     setLoading(false)
     if (!res.ok || !res.data) {
-      triggerShake(res.error ?? '自动解锁失败，请手动输入主密码')
+      triggerShake(res.error ?? t.errAutoUnlockFailed)
       return
     }
     onUnlocked(res.data)
@@ -289,7 +308,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
             EasyPassword
           </h2>
           <p className="mt-2 text-xs tracking-wide" style={{ color: '#94a3b8' }}>
-            安全、便捷的本地密码管家
+            {t.brandTagline}
           </p>
         </div>
 
@@ -306,10 +325,10 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
           <div>
             <div className="mb-6">
               <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--ep-text)' }}>
-                {isSetup ? '欢迎使用 EasyPassword' : '欢迎回到 EasyPassword'}
+                {isSetup ? t.welcomeSetupTitle : t.welcomeBackTitle}
               </h1>
               <p className="text-xs mt-1.5" style={{ color: 'var(--ep-text-muted)' }}>
-                安全、离线、一键管理的强力密码箱 · SQLCipher 4 本地加密
+                {t.welcomeSub}
               </p>
             </div>
 
@@ -337,13 +356,13 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
               </div>
             )}
 
-            {/* Vault File Path Row (matches "安装位置 + 浏览..." layout) */}
+            {/* Vault File Path Row */}
             <div className="mb-4">
               <label
                 className="block text-xs font-medium mb-1.5"
                 style={{ color: 'var(--ep-text-sub)' }}
               >
-                金库文件位置
+                {t.vaultFileLocation}
               </label>
               <div className="flex items-center gap-2">
                 <div
@@ -368,7 +387,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                   }}
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
-                  浏览...
+                  {t.browse}
                 </button>
               </div>
             </div>
@@ -386,11 +405,11 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <KeyRound className="w-4 h-4" />
-                  使用本机安全凭据一键解锁
+                  {t.oneClickUnlock}
                 </span>
                 {status.rememberMeExpiresAt && (
                   <span className="text-[10px] opacity-85 font-normal tabular-nums">
-                    剩余 {formatRemaining(status.rememberMeExpiresAt)} · 解锁自动续期
+                    {t.remainingAndRenew(formatRemainingI18n(status.rememberMeExpiresAt))}
                   </span>
                 )}
               </button>
@@ -402,7 +421,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                   className="block text-xs font-medium mb-1.5"
                   style={{ color: 'var(--ep-text-sub)' }}
                 >
-                  {isSetup ? '设置主密码' : '主密码'}
+                  {isSetup ? t.setMasterPassword : t.masterPassword}
                 </label>
                 <div
                   className="flex items-center rounded-xl px-3.5 transition-all"
@@ -415,7 +434,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={isSetup ? '至少 6 位，建议字母+数字+符号' : '输入主密码解锁金库...'}
+                    placeholder={isSetup ? t.setupPasswordPlaceholder : t.unlockPasswordPlaceholder}
                     autoFocus
                     className="w-full py-2.5 bg-transparent outline-none text-sm"
                     style={{ color: 'var(--ep-text)' }}
@@ -438,7 +457,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                     className="block text-xs font-medium mb-1.5"
                     style={{ color: 'var(--ep-text-sub)' }}
                   >
-                    确认主密码
+                    {t.confirmMasterPassword}
                   </label>
                   <div
                     className="flex items-center rounded-xl px-3.5"
@@ -451,7 +470,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                       type={showPassword ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="再次输入主密码"
+                      placeholder={t.confirmPasswordPlaceholder}
                       className="w-full py-2.5 bg-transparent outline-none text-sm"
                       style={{ color: 'var(--ep-text)' }}
                     />
@@ -469,14 +488,12 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-4 h-4 accent-indigo-500 cursor-pointer"
                 />
-                <span>
-                  本机记住我（{formatDurationLabel(status.rememberMeMinutes)}内免密，解锁自动续期）
-                </span>
+                <span>{t.rememberMeLabel(formatDurationI18n(status.rememberMeMinutes))}</span>
               </label>
             </form>
           </div>
 
-          {/* Bottom Bar (matches indicator dots + primary glowing pill button) */}
+          {/* Bottom Bar */}
           <div
             className="mt-7 pt-4 flex items-center justify-between gap-4"
             style={{ borderTop: '1px solid var(--ep-border)' }}
@@ -489,7 +506,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                 <span className="w-1.5 h-1.5 rounded-full opacity-40" style={{ backgroundColor: 'var(--ep-text-muted)' }} />
               </div>
               <div className="text-[11px]" style={{ color: 'var(--ep-text-muted)' }}>
-                纯离线本地解密 · 零云端上传
+                {t.offlineFooter}
               </div>
             </div>
 
@@ -503,7 +520,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({
                 color: 'var(--ep-accent-text)'
               }}
             >
-              {loading ? '正在处理...' : isSetup ? '初始化金库' : '立即解锁'}
+              {loading ? t.processing : isSetup ? t.initVaultBtn : t.unlockNowBtn}
             </button>
           </div>
         </div>

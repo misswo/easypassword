@@ -1,11 +1,12 @@
 import fs from 'fs'
 import path from 'path'
 import { app, clipboard, safeStorage } from 'electron'
-import type { AppSettingsUpdate, ClipboardCountdownEvent, ThemeId } from '../shared/types'
+import type { AppSettingsUpdate, ClipboardCountdownEvent, LanguageId, ThemeId } from '../shared/types'
 
 export interface PersistedConfig {
   dbPath: string
   theme: ThemeId
+  language: LanguageId
   uiThemeMigratedToCyber: boolean
   autoLockMinutes: number
   screenProtection: boolean
@@ -29,6 +30,7 @@ export class ConfigStore {
     return {
       dbPath: path.join(app.getPath('userData'), 'vault.db'),
       theme: 'cyber',
+      language: 'zh',
       uiThemeMigratedToCyber: true,
       autoLockMinutes: 5,
       screenProtection: true,
@@ -58,6 +60,7 @@ export class ConfigStore {
       const cfg: PersistedConfig = {
         dbPath: typeof raw.dbPath === 'string' && raw.dbPath.trim() ? raw.dbPath : defaults.dbPath,
         theme: loadedTheme,
+        language: raw.language === 'en' || raw.language === 'zh' ? raw.language : defaults.language,
         uiThemeMigratedToCyber: true,
         autoLockMinutes:
           typeof raw.autoLockMinutes === 'number' && raw.autoLockMinutes >= 0
@@ -105,6 +108,7 @@ export class ConfigStore {
 
   public updateSettings(patch: AppSettingsUpdate): PersistedConfig {
     if (patch.theme) this.config.theme = patch.theme
+    if (patch.language === 'zh' || patch.language === 'en') this.config.language = patch.language
     if (typeof patch.autoLockMinutes === 'number' && patch.autoLockMinutes >= 0) {
       this.config.autoLockMinutes = Math.min(patch.autoLockMinutes, 120)
     }

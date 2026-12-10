@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Copy, Edit3, ExternalLink, Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
-import type { EntrySummary } from '@shared/types'
+import { Copy, Edit3, ExternalLink, Eye, EyeOff, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import type { EntrySummary, TotpLiveCode } from '@shared/types'
+import { localizeGroupName, useI18n } from '../i18n'
 
 interface EntryDetailProps {
   entry: EntrySummary | null
   onEdit: (entry: EntrySummary) => void
   onDelete: (entry: EntrySummary) => Promise<void>
   onCopyPassword: (entry: EntrySummary) => void
+  onCopyTotp: (entry: EntrySummary) => void
   onCopyPlain: (text: string, label: string) => void
   onCreateNew: () => void
 }
@@ -22,13 +24,34 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
   onEdit,
   onDelete,
   onCopyPassword,
+  onCopyTotp,
   onCopyPlain,
   onCreateNew
 }) => {
+  const { lang, t } = useI18n()
   const [revealedPassword, setRevealedPassword] = useState<string | null>(null)
   const [revealSeconds, setRevealSeconds] = useState(0)
+  const [totpLive, setTotpLive] = useState<TotpLiveCode | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!entry?.hasTotp) {
+      setTotpLive(null)
+      return
+    }
+    let cancelled = false
+    const fetchCode = async (): Promise<void> => {
+      const res = await window.vault.getEntryTotpCode(entry.id)
+      if (!cancelled && res.ok) setTotpLive(res.data ?? null)
+    }
+    fetchCode()
+    const id = window.setInterval(fetchCode, 1000)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [entry?.id, entry?.hasTotp, entry?.updatedAt])
 
   const clearReveal = (): void => {
     if (timerRef.current !== null) {
@@ -82,10 +105,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
           <Plus className="w-6 h-6" />
         </div>
         <h2 className="text-sm font-semibold" style={{ color: 'var(--ep-text)' }}>
-          选择一条凭据查看详情
+          {t.selectEntryPrompt}
         </h2>
         <p className="text-xs mt-1 max-w-xs" style={{ color: 'var(--ep-text-muted)' }}>
-          密码仅在主进程内存中按需解密，列表不会加载任何明文
+          {t.selectEntrySub}
         </p>
         <button
           onClick={onCreateNew}
@@ -95,7 +118,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
             color: 'var(--ep-accent-text)'
           }}
         >
-          + 新建第一条凭据
+          {t.createFirstEntry}
         </button>
       </main>
     )
@@ -127,10 +150,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   color: 'var(--ep-accent)'
                 }}
               >
-                {entry.groupName}
+                {localizeGroupName(entry.groupName, lang)}
               </span>
               <span className="text-[11px] tabular-nums" style={{ color: 'var(--ep-text-muted)' }}>
-                更新于 {formatDate(entry.updatedAt)}
+                {t.updatedAt(formatDate(entry.updatedAt))}
               </span>
             </div>
             <h1
@@ -152,7 +175,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
               }}
             >
               <Edit3 className="w-3.5 h-3.5" />
-              编辑
+              {t.edit}
             </button>
 
             {confirmDelete ? (
@@ -164,7 +187,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   color: '#ffffff'
                 }}
               >
-                确认删除？
+                {t.confirmDelete}
               </button>
             ) : (
               <button
@@ -174,7 +197,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   border: '1px solid var(--ep-border)',
                   color: 'var(--ep-text-muted)'
                 }}
-                title="删除条目"
+                title={t.delete}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -195,7 +218,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
             >
               <div className="min-w-0">
                 <div className="text-[11px] font-medium mb-1" style={{ color: 'var(--ep-text-muted)' }}>
-                  网站地址
+                  {t.websiteUrl}
                 </div>
                 <div className="text-[13px] font-mono truncate" style={{ color: 'var(--ep-text)' }}>
                   {entry.url}
@@ -211,17 +234,17 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   }}
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  打开
+                  {t.openLink}
                 </button>
                 <button
-                  onClick={() => onCopyPlain(entry.url, '网址')}
+                  onClick={() => onCopyPlain(entry.url, t.labelUrl)}
                   className="px-2.5 py-1.5 rounded-lg text-xs cursor-pointer"
                   style={{
                     border: '1px solid var(--ep-border-strong)',
                     color: 'var(--ep-text-sub)'
                   }}
                 >
-                  复制
+                  {t.copy}
                 </button>
               </div>
             </div>
@@ -242,7 +265,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                     className="text-[11px] font-medium mb-1"
                     style={{ color: 'var(--ep-text-muted)' }}
                   >
-                    主机地址 (Host)
+                    {t.hostAddress}
                   </div>
                   <div className="text-[13px] font-mono truncate" style={{ color: 'var(--ep-text)' }}>
                     {entry.host || '—'}
@@ -253,7 +276,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                     onClick={() =>
                       onCopyPlain(
                         entry.port ? `${entry.host}:${entry.port}` : entry.host,
-                        entry.port ? 'Host:Port' : '主机地址'
+                        entry.port ? t.labelHostPort : t.labelHost
                       )
                     }
                     className="px-2.5 py-1.5 rounded-lg text-xs shrink-0 cursor-pointer"
@@ -262,7 +285,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                       color: 'var(--ep-text-sub)'
                     }}
                   >
-                    复制
+                    {t.copy}
                   </button>
                 )}
               </div>
@@ -275,10 +298,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                 }}
               >
                 <div className="text-[11px] font-medium mb-1" style={{ color: 'var(--ep-text-muted)' }}>
-                  端口 (Port)
+                  {t.portLabel}
                 </div>
                 <div className="text-[13px] font-mono tabular-nums" style={{ color: 'var(--ep-text)' }}>
-                  {entry.port ?? '默认'}
+                  {entry.port ?? t.defaultPort}
                 </div>
               </div>
             </div>
@@ -294,7 +317,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
           >
             <div className="min-w-0">
               <div className="text-[11px] font-medium mb-1" style={{ color: 'var(--ep-text-muted)' }}>
-                用户名 / 账号
+                {t.usernameLabel}
               </div>
               <div className="text-[13px] font-mono truncate" style={{ color: 'var(--ep-text)' }}>
                 {entry.username || '—'}
@@ -302,14 +325,14 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
             </div>
             {entry.username && (
               <button
-                onClick={() => onCopyPlain(entry.username, '用户名')}
+                onClick={() => onCopyPlain(entry.username, t.labelUsername)}
                 className="px-3 py-1.5 rounded-lg text-xs shrink-0 cursor-pointer"
                 style={{
                   border: '1px solid var(--ep-border-strong)',
                   color: 'var(--ep-text-sub)'
                 }}
               >
-                复制
+                {t.copy}
               </button>
             )}
           </div>
@@ -327,10 +350,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                 className="text-[11px] font-medium mb-1 flex items-center gap-2"
                 style={{ color: 'var(--ep-text-muted)' }}
               >
-                <span>密码</span>
+                <span>{t.passwordLabel}</span>
                 {revealSeconds > 0 && (
                   <span className="tabular-nums font-semibold" style={{ color: 'var(--ep-accent)' }}>
-                    {revealSeconds}s 后自动隐藏
+                    {t.autoHideIn(revealSeconds)}
                   </span>
                 )}
               </div>
@@ -339,7 +362,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                 style={{ color: 'var(--ep-text)' }}
               >
                 {!entry.hasPassword
-                  ? '（未设置密码）'
+                  ? t.noPasswordSet
                   : revealedPassword !== null
                     ? revealedPassword
                     : '••••••••••••••••'}
@@ -359,12 +382,12 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   {revealedPassword !== null ? (
                     <>
                       <EyeOff className="w-3.5 h-3.5" />
-                      隐藏
+                      {t.hidePassword}
                     </>
                   ) : (
                     <>
                       <Eye className="w-3.5 h-3.5" />
-                      临时查看
+                      {t.tempReveal}
                     </>
                   )}
                 </button>
@@ -377,11 +400,78 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
                   }}
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  复制密码
+                  {t.copyPasswordBtn}
                 </button>
               </div>
             )}
           </div>
+
+          {/* MFA / TOTP Live Code Card */}
+          {entry.hasTotp && totpLive && (
+            <div
+              className="ep-glass-field p-4 rounded-2xl space-y-2.5"
+              style={{
+                backgroundColor: 'var(--ep-field-bg)',
+                border: '1px solid var(--ep-card-active-border)'
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div
+                    className="text-[11px] font-medium mb-1 flex items-center gap-1.5"
+                    style={{ color: 'var(--ep-accent)' }}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>{t.mfaCardLabel}</span>
+                    <span
+                      className="tabular-nums ml-1"
+                      style={{
+                        color: totpLive.remainingSeconds <= 5 ? 'var(--ep-danger)' : 'var(--ep-text-muted)'
+                      }}
+                    >
+                      · {t.refreshIn(totpLive.remainingSeconds)}
+                    </span>
+                  </div>
+                  <div
+                    className="text-2xl font-bold font-mono tracking-[0.16em] tabular-nums select-text"
+                    style={{
+                      color: totpLive.remainingSeconds <= 5 ? 'var(--ep-danger)' : 'var(--ep-text)'
+                    }}
+                  >
+                    {totpLive.code.length === 6
+                      ? `${totpLive.code.slice(0, 3)} ${totpLive.code.slice(3)}`
+                      : totpLive.code}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => onCopyTotp(entry)}
+                  className="ep-primary-btn px-4 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--ep-accent)',
+                    color: 'var(--ep-accent-text)'
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {t.copyCodeBtn}
+                </button>
+              </div>
+
+              <div
+                className="w-full h-1 rounded-full overflow-hidden"
+                style={{ backgroundColor: 'var(--ep-border)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (totpLive.remainingSeconds / totpLive.period) * 100))}%`,
+                    backgroundColor:
+                      totpLive.remainingSeconds <= 5 ? 'var(--ep-danger)' : 'var(--ep-accent)'
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Notes */}
           <div
@@ -392,13 +482,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({
             }}
           >
             <div className="text-[11px] font-medium mb-1.5" style={{ color: 'var(--ep-text-muted)' }}>
-              {entry.groupType === 'mysql' ? '备注 / SSH 隧道信息' : '备注'}
+              {entry.groupType === 'mysql' ? t.notesSshLabel : t.notesLabel}
             </div>
             <div
               className="text-[13px] leading-relaxed whitespace-pre-wrap break-words select-text"
               style={{ color: entry.notes ? 'var(--ep-text-sub)' : 'var(--ep-text-muted)' }}
             >
-              {entry.notes || '暂无备注'}
+              {entry.notes || t.noNotes}
             </div>
           </div>
         </div>

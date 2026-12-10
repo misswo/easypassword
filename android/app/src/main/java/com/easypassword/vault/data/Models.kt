@@ -48,6 +48,7 @@ data class EntrySummary(
     val port: Int?,
     val username: String,
     val hasPassword: Boolean,
+    val hasTotp: Boolean,
     val notes: String,
     val extraJson: String,
     val createdAt: Long,
@@ -64,6 +65,8 @@ data class EntryWriteInput(
     val username: String = "",
     /** null when editing means keep existing password unchanged */
     val password: String? = null,
+    val totpInput: String? = null,
+    val removeTotp: Boolean = false,
     val notes: String = "",
     val extraJson: String = "{}"
 )

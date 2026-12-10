@@ -6,15 +6,18 @@ import type {
   EntrySummary,
   GroupRecord,
   GroupType,
+  LanguageId,
   ThemeId,
   UpdateEntryInput,
   VaultStatus
 } from '@shared/types'
+import { I18nProvider, useI18n } from './i18n'
 import { ClipboardToast } from './components/ClipboardToast'
 import { EntryDetail } from './components/EntryDetail'
 import { EntryList } from './components/EntryList'
 import { EntryModal } from './components/EntryModal'
 import { ImportExportModal } from './components/ImportExportModal'
+import { MfaPanel } from './components/MfaPanel'
 import { SettingsModal } from './components/SettingsModal'
 import { Sidebar } from './components/Sidebar'
 import { Titlebar } from './components/Titlebar'
@@ -22,10 +25,28 @@ import { UnlockScreen } from './components/UnlockScreen'
 
 export default function App(): React.ReactElement {
   const [status, setStatus] = useState<VaultStatus | null>(null)
+  const lang: LanguageId = status?.language ?? 'zh'
+  return (
+    <I18nProvider lang={lang}>
+      <AppInner status={status} setStatus={setStatus} />
+    </I18nProvider>
+  )
+}
+
+function AppInner({
+  status,
+  setStatus
+}: {
+  status: VaultStatus | null
+  setStatus: React.Dispatch<React.SetStateAction<VaultStatus | null>>
+}): React.ReactElement {
+  const { t } = useI18n()
   const [lockReason, setLockReason] = useState<string | null>(null)
 
   const [groups, setGroups] = useState<GroupRecord[]>([])
   const [entries, setEntries] = useState<EntrySummary[]>([])
+  const [mfaCount, setMfaCount] = useState(0)
+  const [mfaViewActive, setMfaViewActive] = useState(false)
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null)
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -110,8 +131,12 @@ export default function App(): React.ReactElement {
   }, [status?.unlocked])
 
   const loadGroups = useCallback(async () => {
-    const res = await window.vault.listGroups()
-    if (res.ok && res.data) setGroups(res.data)
+    const [groupRes, mfaRes] = await Promise.all([
+      window.vault.listGroups(),
+      window.vault.listMfaLiveItems()
+    ])
+    if (groupRes.ok && groupRes.data) setGroups(groupRes.data)
+    if (mfaRes.ok && mfaRes.data) setMfaCount(mfaRes.data.length)
   }, [])
 
   const loadEntries = useCallback(async (groupId: number | null, query: string) => {
@@ -158,6 +183,11 @@ export default function App(): React.ReactElement {
     if (res.ok && res.data) setStatus(res.data)
   }
 
+  const handleChangeLanguage = async (language: LanguageId): Promise<void> => {
+    const res = await window.vault.updateSettings({ language })
+    if (res.ok && res.data) setStatus(res.data)
+  }
+
   const handleUpdateSettings = async (patch: AppSettingsUpdate): Promise<void> => {
     const res = await window.vault.updateSettings(patch)
     if (res.ok && res.data) setStatus(res.data)
@@ -179,26 +209,26 @@ export default function App(): React.ReactElement {
     if (res.ok && res.data) {
       await loadGroups()
       setSelectedGroupId(res.data.id)
-      showNotice(`已创建分组「${res.data.name}」`)
+      showNotice(t.noticeCreatedGroup(res.data.name))
     }
   }
 
   const handleSaveCreate = async (input: CreateEntryInput): Promise<void> => {
     const res = await window.vault.createEntry(input)
-    if (!res.ok || !res.data) throw new Error(res.error ?? '创建失败')
+    if (!res.ok || !res.data) throw new Error(res.error ?? t.errSaveFailed)
     await loadGroups()
     await loadEntries(selectedGroupId, searchQuery)
     setSelectedEntryId(res.data.id)
-    showNotice(`已保存「${res.data.title}」`)
+    showNotice(t.noticeSaved(res.data.title))
   }
 
   const handleSaveUpdate = async (input: UpdateEntryInput): Promise<void> => {
     const res = await window.vault.updateEntry(input)
-    if (!res.ok || !res.data) throw new Error(res.error ?? '更新失败')
+    if (!res.ok || !res.data) throw new Error(res.error ?? t.errSaveFailed)
     await loadGroups()
     await loadEntries(selectedGroupId, searchQuery)
     setSelectedEntryId(res.data.id)
-    showNotice(`已更新「${res.data.title}」`)
+    showNotice(t.noticeUpdated(res.data.title))
   }
 
   const handleDeleteEntry = async (entry: EntrySummary): Promise<void> => {
@@ -206,20 +236,27 @@ export default function App(): React.ReactElement {
     if (res.ok) {
       await loadGroups()
       await loadEntries(selectedGroupId, searchQuery)
-      showNotice(`已删除「${entry.title}」`)
+      showNotice(t.noticeDeleted(entry.title))
     }
   }
 
   const handleCopyPassword = async (entry: EntrySummary): Promise<void> => {
     const res = await window.vault.copyEntryPassword(entry.id)
     if (!res.ok) {
-      showNotice(res.error ?? '复制失败')
+      showNotice(res.error ?? 'Error')
+    }
+  }
+
+  const handleCopyTotpById = async (entryId: number): Promise<void> => {
+    const res = await window.vault.copyEntryTotp(entryId)
+    if (!res.ok) {
+      showNotice(res.error ?? 'Error')
     }
   }
 
   const handleCopyPlain = async (text: string, label: string): Promise<void> => {
     const res = await window.vault.copyPlainText(text, label)
-    if (res.ok) showNotice(`已复制${label}`)
+    if (res.ok) showNotice(t.noticeCopied(label))
   }
 
   if (!status) {
@@ -228,7 +265,7 @@ export default function App(): React.ReactElement {
         className="h-screen flex items-center justify-center text-xs"
         style={{ backgroundColor: 'var(--ep-win-bg)', color: 'var(--ep-text-muted)' }}
       >
-        正在初始化...
+        {t.loading}
       </div>
     )
   }
@@ -245,7 +282,9 @@ export default function App(): React.ReactElement {
         unlocked={status.unlocked}
         screenProtection={status.screenProtection}
         theme={status.theme}
+        language={status.language}
         onChangeTheme={handleChangeTheme}
+        onChangeLanguage={handleChangeLanguage}
       />
 
       {!status.unlocked ? (
@@ -260,40 +299,67 @@ export default function App(): React.ReactElement {
           <Sidebar
             groups={groups}
             totalCount={totalCount}
+            mfaCount={mfaCount}
+            mfaViewActive={mfaViewActive}
             selectedGroupId={selectedGroupId}
-            onSelectGroup={setSelectedGroupId}
+            onSelectGroup={(gid) => {
+              setMfaViewActive(false)
+              setSelectedGroupId(gid)
+            }}
+            onSelectMfaView={() => setMfaViewActive(true)}
             onCreateGroup={handleCreateGroup}
             onLock={handleLock}
             onOpenImportExport={() => setImportExportOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
           />
-          <EntryList
-            entries={entries}
-            selectedId={selectedEntryId}
-            searchQuery={searchQuery}
-            searchInputRef={searchInputRef}
-            onSearchChange={setSearchQuery}
-            onSelectEntry={setSelectedEntryId}
-            onQuickCopyPassword={handleCopyPassword}
-            onCreateEntry={() => {
-              setEditingEntry(null)
-              setEntryModalOpen(true)
-            }}
-          />
-          <EntryDetail
-            entry={selectedEntry}
-            onEdit={(entry) => {
-              setEditingEntry(entry)
-              setEntryModalOpen(true)
-            }}
-            onDelete={handleDeleteEntry}
-            onCopyPassword={handleCopyPassword}
-            onCopyPlain={handleCopyPlain}
-            onCreateNew={() => {
-              setEditingEntry(null)
-              setEntryModalOpen(true)
-            }}
-          />
+          {mfaViewActive ? (
+            <MfaPanel
+              onCopyTotp={async (entryId) => {
+                await handleCopyTotpById(entryId)
+              }}
+              onJumpToEntry={(entryId, groupId) => {
+                setMfaViewActive(false)
+                setSelectedGroupId(groupId)
+                setSearchQuery('')
+                setSelectedEntryId(entryId)
+              }}
+              onCreateNewMfaEntry={() => {
+                setEditingEntry(null)
+                setEntryModalOpen(true)
+              }}
+            />
+          ) : (
+            <>
+              <EntryList
+                entries={entries}
+                selectedId={selectedEntryId}
+                searchQuery={searchQuery}
+                searchInputRef={searchInputRef}
+                onSearchChange={setSearchQuery}
+                onSelectEntry={setSelectedEntryId}
+                onQuickCopyPassword={handleCopyPassword}
+                onCreateEntry={() => {
+                  setEditingEntry(null)
+                  setEntryModalOpen(true)
+                }}
+              />
+              <EntryDetail
+                entry={selectedEntry}
+                onEdit={(entry) => {
+                  setEditingEntry(entry)
+                  setEntryModalOpen(true)
+                }}
+                onDelete={handleDeleteEntry}
+                onCopyPassword={handleCopyPassword}
+                onCopyTotp={(entry) => handleCopyTotpById(entry.id)}
+                onCopyPlain={handleCopyPlain}
+                onCreateNew={() => {
+                  setEditingEntry(null)
+                  setEntryModalOpen(true)
+                }}
+              />
+            </>
+          )}
         </div>
       )}
 
