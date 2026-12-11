@@ -30,18 +30,29 @@ Both the **Windows desktop app** (Electron + React + TypeScript) and the **Andro
 ### Windows Desktop (Cyber Obsidian & Multi-Theme)
 
 <p align="center">
-  <img src="./img/0.png" alt="EasyPassword Windows Unlock Screen" width="88%" />
+  <img src="./img/0-en.png" alt="EasyPassword Windows Unlock Screen (English)" width="88%" />
 </p>
 <p align="center">
-  <img src="./img/1.png" alt="EasyPassword Windows Main Workspace" width="88%" />
+  <img src="./img/1-en.png" alt="EasyPassword Windows Main Workspace (English)" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/2-en.png" alt="EasyPassword Windows MFA Authenticator View (English)" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/3-en.png" alt="EasyPassword Windows Settings & Themes (English)" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/4-en.png" alt="EasyPassword Windows Multi-Source Import & Encrypted Excel (English)" width="88%" />
 </p>
 
 ### Android Companion App
 
 <p align="center">
-  <img src="./img/3.jpg" alt="EasyPassword Android Preview 1" width="280" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="./img/4.jpg" alt="EasyPassword Android Preview 2" width="280" />
+  <img src="./img/10-en.png" alt="EasyPassword Android Unlock Screen (English)" width="250" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="./img/11-en.png" alt="EasyPassword Android Vault List (English)" width="250" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="./img/12-en.png" alt="EasyPassword Android MFA Authenticator (English)" width="250" />
 </p>
 
 ---

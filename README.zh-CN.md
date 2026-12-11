@@ -36,13 +36,24 @@
 <p align="center">
   <img src="./img/1.png" alt="EasyPassword Windows 主界面" width="88%" />
 </p>
+<p align="center">
+  <img src="./img/2.png" alt="EasyPassword Windows 独立 MFA 动态验证码视图" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/3.png" alt="EasyPassword Windows 安全、语言与四套主题设置" width="88%" />
+</p>
+<p align="center">
+  <img src="./img/4.png" alt="EasyPassword Windows 多源导入与加密 Excel 导出中心" width="88%" />
+</p>
 
 ### Android 手机端
 
 <p align="center">
-  <img src="./img/3.jpg" alt="EasyPassword Android 预览 1" width="280" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="./img/4.jpg" alt="EasyPassword Android 预览 2" width="280" />
+  <img src="./img/10.png" alt="EasyPassword Android 解锁与指纹认证界面" width="250" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="./img/11.png" alt="EasyPassword Android 凭据列表界面" width="250" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="./img/12.png" alt="EasyPassword Android 独立 MFA 动态验证码视图" width="250" />
 </p>
 
 ---
