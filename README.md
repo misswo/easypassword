@@ -2,7 +2,7 @@
 
 # EasyPassword
 
-**A Modern, Offline-First Personal Password Vault for Windows & Android**
+**A Modern, Offline-First Personal Password Vault for Windows, Android & iOS**
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -10,6 +10,7 @@ English | [简体中文](./README.zh-CN.md)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![SQLCipher](https://img.shields.io/badge/SQLCipher-4-0F80CC)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-Swift%20%2B%20SwiftUI-000000?logo=apple&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-100%25%20Offline-10B981)
 ![i18n](https://img.shields.io/badge/i18n-English%20%7C%20%E4%B8%AD%E6%96%87-6366F1)
 
@@ -21,7 +22,7 @@ English | [简体中文](./README.zh-CN.md)
 
 **EasyPassword** is a lightweight, zero-cloud, personal password & connection manager designed for developers and everyday users who manage websites, MySQL databases, SSH servers, Redis instances, and misc credentials (door access, router logins, etc.).
 
-Both the **Windows desktop app** (Electron + React + TypeScript) and the **Android companion app** (Kotlin + Jetpack Compose) read and write the **exact same single-file SQLCipher 4 encrypted database (`vault.db`)** — no cloud servers, no proprietary sync APIs, and full self-rescue compatibility with standard SQLCipher tools.
+The **Windows desktop app** (Electron + React + TypeScript), **Android companion app** (Kotlin + Jetpack Compose), and **iOS companion app** (Swift + SwiftUI) all read and write the **exact same single-file SQLCipher 4 encrypted database (`vault.db`)** — no cloud servers, no proprietary sync APIs, and full self-rescue compatibility with standard SQLCipher tools.
 
 ---
 
@@ -92,14 +93,15 @@ All parsing and file I/O execute strictly inside the **Electron main process** s
 ### 4. Security-First Architecture
 - **SQLCipher 4 Standard Encryption**: Uses SQLCipher 4 default parameters with single-file `DELETE` journal mode (no `-wal`/`-shm` sidecar files) for safe manual cloud-drive transfer.
 - **Process Isolation (Windows)**: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Main process holds the database handle and key; list queries never return plaintext passwords to the renderer.
-- **Zero Network Permission (Android)**: `AndroidManifest.xml` intentionally omits `android.permission.INTERNET` and disables cloud backup.
-- **Clipboard Protection**: One-click password copy writes directly from the main/native layer, tags `EXTRA_IS_SENSITIVE` on Android 13+, and **auto-clears after 30 seconds** (only if clipboard content still matches).
+- **Zero Network Calls (Android & iOS)**: Android omits `android.permission.INTERNET` and disables cloud backup; iOS makes zero network requests and ships with an App Store Privacy Manifest (`PrivacyInfo.xcprivacy`).
+- **Clipboard Protection**: One-click password copy writes directly from the main/native layer, tags `EXTRA_IS_SENSITIVE` on Android 13+, uses `.localOnly` + OS expiration on iOS (blocking Handoff Universal Clipboard leakage), and **auto-clears after 30 seconds**.
 - **On-Demand Temporary Reveal**: Viewing a single password masks itself again automatically after **8 seconds**.
 - **Sliding-Expiration Quick Unlock** (Default OFF):
   - Windows: `safeStorage` (Windows DPAPI) encrypted credential cache.
   - Android: `BiometricPrompt` + Android Keystore AES-256-GCM.
+  - iOS: `Face ID / Touch ID` (`LocalAuthentication`) + Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
   - Configurable TTL (**2 hours default**, 30m – 24h) that auto-renews on unlock and auto-purges upon expiration.
-- **Anti-Screenshot & Auto-Lock**: Window content protection (`setContentProtection` on Windows, `FLAG_SECURE` on Android) enabled by default, plus idle timeout and OS lock/sleep auto-lock.
+- **Anti-Screenshot & Auto-Lock**: Window content protection (`setContentProtection` on Windows, `FLAG_SECURE` on Android, App-Switcher privacy shield on iOS) enabled by default, plus idle timeout and OS lock/sleep auto-lock.
 
 ### 5. Four Built-In Modern Themes & Bilingual i18n (EN / 中文)
 - **Instant Language Switching**: Full **English / Simplified Chinese** support on both Windows and Android. Switch in real time via the `EN / 中文` pill in the top bar or in **Settings** (persisted automatically, no restart required). Built-in group names (`Websites` / `Other`) localize dynamically without modifying `vault.db`.
@@ -137,6 +139,7 @@ Core tables: `meta`, `groups`, `entries`.
 ### Prerequisites
 - **Windows Desktop**: Node.js `>= 22` (tested on Node 24) + npm
 - **Android**: JDK 17 + Android SDK (`compileSdk 36`, `minSdk 26`)
+- **iOS**: macOS + Xcode 15/16 (iOS `16.0+`) + XcodeGen (or GitHub Actions `macos-15` workflow)
 
 ### Windows Desktop (Electron + React)
 
@@ -167,6 +170,17 @@ gradle -p android :app:assembleDebug
 
 Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
 
+### iOS App (`ios/`)
+
+```bash
+cd ios
+brew install xcodegen
+xcodegen generate
+open EasyPassword.xcodeproj
+```
+
+Or run the included GitHub Actions workflow (`.github/workflows/ios-build.yml`) on `macos-15` to produce `EasyPassword-unsigned.ipa` without a Mac.
+
 ---
 
 ## Project Structure
@@ -183,8 +197,10 @@ easypassword/
 │   │   ├── importers.ts             # Chrome/ARDM/FinalShell/Navicat/Encrypted Excel
 │   │   └── ipc.ts                   # Narrow IPC handlers
 │   ├── preload/index.ts             # contextBridge narrow API (`window.vault`)
-│   └── renderer/                    # React + Tailwind 4-theme desktop UI
+│   └── renderer/                    # React + Tailwind 4-theme desktop UI (i18n)
 ├── android/                         # Standalone Kotlin + Compose + SQLCipher 4 app
+├── ios/                             # Standalone Swift + SwiftUI + SQLCipher 4 app
+├── .github/workflows/ios-build.yml  # Cloud macOS CI workflow for unsigned .ipa
 ├── electron-builder.yml             # Windows portable & NSIS packaging config
 └── README.zh-CN.md                  # Chinese documentation
 ```

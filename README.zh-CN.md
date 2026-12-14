@@ -2,7 +2,7 @@
 
 # EasyPassword
 
-**现代化、纯离线的个人跨端密码与连接管理工具（Windows & Android）**
+**现代化、纯离线的个人跨端密码与连接管理工具（Windows / Android / iOS）**
 
 [English](./README.md) | 简体中文
 
@@ -10,6 +10,7 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![SQLCipher](https://img.shields.io/badge/SQLCipher-4-0F80CC)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-Swift%20%2B%20SwiftUI-000000?logo=apple&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-100%25%20%E7%BA%AF%E7%A6%BB%E7%BA%BF-10B981)
 ![i18n](https://img.shields.io/badge/i18n-%E4%B8%AD%E6%96%87%20%7C%20English-6366F1)
 
@@ -21,8 +22,8 @@
 
 **EasyPassword** 是一款面向个人与开发者的离线密码金库，专门解决日常管理大量 **网站账号、MySQL 数据库、SSH 服务器、Redis 连接及其他通用凭据（如门禁、路由器等）** 的痛点。
 
-- **Windows 桌面端**（Electron + React + TypeScript + SQLCipher 4）与 **Android 手机端**（Kotlin + Jetpack Compose + SQLCipher 4）**共用同一个单文件加密数据库（`vault.db`）**；
-- **不做云端托管、不接第三方同步 API、安卓端零网络权限**；通过任意网盘或本地拷贝手动搬运 `.db` 文件，安全可控，且随时可用标准 SQLCipher 工具自救打开。
+- **Windows 桌面端**（Electron + React + TypeScript + SQLCipher 4）、**Android 手机端**（Kotlin + Jetpack Compose + SQLCipher 4）与 **iOS 苹果端**（Swift + SwiftUI + SQLCipher 4）**三端共用同一个单文件加密数据库（`vault.db`）**；
+- **不做云端托管、不接第三方同步 API、移动端零网络请求**；通过任意网盘、隔空投送（AirDrop）或本地拷贝手动搬运 `.db` 文件，安全可控，且随时可用标准 SQLCipher 工具自救打开。
 
 ---
 
@@ -93,14 +94,15 @@
 ### 4. 安全设计亮点
 - **SQLCipher 4 标准加密**：采用 SQLCipher 4 默认参数 + 单文件 `DELETE` 日志模式（不生成 `-wal/-shm` 伴生文件），手动网盘搬运零损坏风险。
 - **主进程持钥与窄接口隔离（Windows）**：启用 `contextIsolation`、`sandbox`，禁用 `nodeIntegration`；列表查询不返回明文密码，复制密码由主进程直接写入系统剪贴板。
-- **零网络权限（Android）**：`AndroidManifest.xml` 彻底不申请 `INTERNET` 权限，并禁用系统云备份。
-- **剪贴板 30 秒自动清空**：复制密码后弹出 30 秒倒计时胶囊（安卓 13+ 自动标记 `EXTRA_IS_SENSITIVE` 隐藏剪贴板预览），到点自动清理（仅清理仍为该密码的内容，不误删其他复制项）。
+- **移动端零网络请求（Android & iOS）**：Android 彻底不申请 `INTERNET` 权限并禁用系统云备份；iOS 无任何网络调用并内置 App Store 合规隐私清单（`PrivacyInfo.xcprivacy`）。
+- **剪贴板 30 秒自动清空**：复制密码后弹出 30 秒倒计时胶囊（安卓 13+ 自动标记 `EXTRA_IS_SENSITIVE`，iOS 启用 `.localOnly` 禁止 Handoff 通用剪贴板跨设备同步并设系统级 30 秒过期），到点自动清理。
 - **单条按需临时查看**：详情页点击「临时查看」仅按需取单条明文，**8 秒后自动重新遮盖**。
 - **滑动过期快捷解锁（默认关闭）**：
   - Windows 端使用 `safeStorage`（Windows DPAPI）加密缓存；
   - 安卓端使用系统指纹（`BiometricPrompt`）+ Android Keystore AES-256-GCM 加密缓存；
+  - iOS 端使用面容 ID / 触控 ID（`LocalAuthentication`）+ 系统钥匙串（`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`）加密缓存；
   - 默认 **2 小时滑动有效期**（可在 30 分钟 ~ 24 小时之间自由调整），有效期内一键解锁自动续期，超期自动销毁本机缓存并强制重输主密码。
-- **防截屏 & 自动锁定**：默认开启窗口防截屏（Windows `setContentProtection` / Android `FLAG_SECURE`），支持闲置超时及系统锁屏/休眠自动锁定。
+- **防截屏 / 隐私遮罩 & 自动锁定**：默认开启窗口防截屏（Windows `setContentProtection` / Android `FLAG_SECURE` / iOS 后台多任务隐私遮罩），支持闲置超时及系统锁屏/休眠自动锁定。
 
 ### 5. 四套现代主题 & 双端中英文国际化
 - **中英文实时一键切换（i18n）**：Windows 与 Android 双端均内置完整 **简体中文 / English** 双语词典，点击顶栏 `EN / 中文` 胶囊或进入 **「设置」** 即可零重启实时切换并自动记住偏好；内置默认分组（`网站` / `其他`）在英文模式下自动显示为 `Websites` / `Other`，**绝不改动底层 `vault.db` 数据**。
@@ -138,6 +140,7 @@
 ### 环境要求
 - **Windows 端**：Node.js `>= 22`（已在 Node 24 下验证）+ npm
 - **安卓端**：JDK 17 + Android SDK（`compileSdk 36`，`minSdk 26`）
+- **iOS 端**：macOS + Xcode 15/16（iOS `16.0+`）+ XcodeGen（或直接使用内置 GitHub Actions 云端 `macos-15` 自动打包 `.ipa`）
 
 ### Windows 桌面端（Electron + React）
 
@@ -168,6 +171,17 @@ gradle -p android :app:assembleDebug
 
 生成的安装包路径：`android/app/build/outputs/apk/debug/app-debug.apk`
 
+### iOS 苹果端（`ios/`）
+
+```bash
+cd ios
+brew install xcodegen
+xcodegen generate
+open EasyPassword.xcodeproj
+```
+
+若无 Mac，也可将仓库推送至 GitHub 后直接运行内置的 `.github/workflows/ios-build.yml` 云端工作流，自动生成未签名 `EasyPassword-unsigned.ipa`。
+
 ---
 
 ## 目录结构
@@ -184,8 +198,10 @@ easypassword/
 │   │   ├── importers.ts             # Chrome/ARDM/FinalShell/Navicat/加密 Excel 引擎
 │   │   └── ipc.ts                   # 主进程窄 IPC 处理器
 │   ├── preload/index.ts             # contextBridge 窄接口暴露（window.vault）
-│   └── renderer/                    # React + Tailwind 四套主题前端界面
+│   └── renderer/                    # React + Tailwind 四套主题与双语界面
 ├── android/                         # 独立安卓工程（Kotlin + Compose + SQLCipher 4）
+├── ios/                             # 独立苹果工程（Swift + SwiftUI + SQLCipher 4）
+├── .github/workflows/ios-build.yml  # GitHub Actions 云端 macOS 自动出 .ipa 流水线
 ├── electron-builder.yml             # Windows 便携版 & NSIS 安装包配置
 ├── README.md                        # 英文说明文档
 └── README.zh-CN.md                  # 中文说明文档

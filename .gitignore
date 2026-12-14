@@ -1,8 +1,41 @@
+# Dependencies & Electron build outputs
 node_modules/
 out/
 dist/
+*.log
+
+# Vault databases & sensitive signing keys (NEVER commit)
 *.db
 *.db-wal
 *.db-shm
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
+# Android / Gradle / Android Studio
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/local.properties
+android/**/*.iml
+android/captures/
+android/.cxx/
+*.apk
+*.aab
+
+# iOS / Xcode / SPM
+ios/build/
+ios/Payload/
+ios/DerivedData/
+ios/EasyPassword.xcodeproj/xcuserdata/
+*.ipa
+*.xcarchive
+*.xcuserstate
+
+# OS & Private Docs
 .DS_Store
 Thumbs.db
+copying/
+copyright/
