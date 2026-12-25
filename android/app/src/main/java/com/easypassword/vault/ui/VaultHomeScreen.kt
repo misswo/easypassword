@@ -160,7 +160,6 @@ fun VaultHomeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Global Search Bar
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,
@@ -184,7 +183,6 @@ fun VaultHomeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Category Tabs
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -272,7 +270,6 @@ fun VaultHomeScreen(
                 }
             }
 
-            // Floating 30s Clipboard Countdown Pill
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -324,7 +321,6 @@ fun VaultHomeScreen(
         }
     }
 
-    // Detail Bottom Sheet
     selectedEntry?.let { entry ->
         EntryDetailSheet(
             entry = entry,
@@ -346,7 +342,6 @@ fun VaultHomeScreen(
         )
     }
 
-    // Create / Edit Dialog
     if (showEditorDialog && groups.isNotEmpty()) {
         EntryEditorDialog(
             groups = groups,
@@ -360,7 +355,6 @@ fun VaultHomeScreen(
         )
     }
 
-    // Settings & DB Exchange Dialog
     if (showSettingsDialog) {
         SettingsDialog(
             currentTheme = currentTheme,
@@ -667,7 +661,6 @@ private fun EntryDetailSheet(
                 DetailFieldCard(s.username, entry.username, onCopy = { onCopyPlain(s.username, entry.username) })
             }
 
-            // Password field
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = palette.fieldBg,

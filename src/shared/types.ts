@@ -27,10 +27,7 @@ export interface GroupRecord {
   createdAt: number
 }
 
-/**
- * Entry data exposed to renderer.
- * Intentionally omits plaintext `password` so renderer never holds bulk secrets.
- */
+// 渲染进程使用的条目摘要，不包含明文密码与原始 MFA 密钥
 export interface EntrySummary {
   id: number
   groupId: number
@@ -77,7 +74,6 @@ export interface CreateEntryInput {
   port?: number | null
   username?: string
   password?: string
-  /** Optional Base32 secret or otpauth://totp/... URI */
   totpInput?: string
   notes?: string
   extraJson?: string
@@ -91,9 +87,9 @@ export interface UpdateEntryInput {
   host?: string
   port?: number | null
   username?: string
-  /** If omitted (undefined), keeps existing password unchanged */
+  // 留空 undefined 表示不修改原密码
   password?: string
-  /** undefined = keep unchanged; '' or null = remove MFA; non-empty = set/replace MFA */
+  // undefined 不变；空串或 null 清除 MFA；非空更新 MFA
   totpInput?: string | null
   notes?: string
   extraJson?: string
@@ -147,12 +143,10 @@ export interface ExportExcelResult {
 }
 
 export interface VaultBridgeApi {
-  // Window controls
   minimizeWindow: () => Promise<void>
   toggleMaximizeWindow: () => Promise<void>
   closeWindow: () => Promise<void>
 
-  // Vault lifecycle
   getStatus: () => Promise<VaultStatus>
   setupVault: (masterPassword: string, rememberMe: boolean) => Promise<ActionResult<VaultStatus>>
   unlockVault: (masterPassword: string, rememberMe: boolean) => Promise<ActionResult<VaultStatus>>
@@ -161,34 +155,28 @@ export interface VaultBridgeApi {
   selectVaultFile: () => Promise<ActionResult<VaultStatus>>
   revealVaultInFolder: () => Promise<void>
 
-  // Settings
   updateSettings: (patch: AppSettingsUpdate) => Promise<ActionResult<VaultStatus>>
   notifyActivity: () => void
 
-  // Groups
   listGroups: () => Promise<ActionResult<GroupRecord[]>>
   createGroup: (name: string, type: GroupType) => Promise<ActionResult<GroupRecord>>
   renameGroup: (id: number, name: string) => Promise<ActionResult<void>>
   deleteGroup: (id: number) => Promise<ActionResult<void>>
 
-  // Entries (no plaintext password in list/get)
   searchEntries: (params: SearchEntriesParams) => Promise<ActionResult<EntrySummary[]>>
   createEntry: (input: CreateEntryInput) => Promise<ActionResult<EntrySummary>>
   updateEntry: (input: UpdateEntryInput) => Promise<ActionResult<EntrySummary>>
   deleteEntry: (id: number) => Promise<ActionResult<void>>
 
-  // Narrow secret operations (main process holds key)
   copyEntryPassword: (id: number) => Promise<ActionResult<void>>
   copyPlainText: (text: string, label: string) => Promise<ActionResult<void>>
   clearClipboardNow: () => Promise<void>
   revealEntryPassword: (id: number) => Promise<ActionResult<{ password: string }>>
 
-  // MFA / TOTP (main process computes live codes; renderer never sees raw secret)
   getEntryTotpCode: (id: number) => Promise<ActionResult<TotpLiveCode | null>>
   listMfaLiveItems: () => Promise<ActionResult<MfaLiveItem[]>>
   copyEntryTotp: (id: number) => Promise<ActionResult<void>>
 
-  // Import & Export (main process only — renderer never receives bulk plaintext)
   importFromSource: (
     source: ImportSource,
     skipDuplicates: boolean,
@@ -196,7 +184,6 @@ export interface VaultBridgeApi {
   ) => Promise<ActionResult<ImportResult>>
   exportToExcel: (encryptKey?: string) => Promise<ActionResult<ExportExcelResult>>
 
-  // Push events from main
   onVaultLocked: (callback: (reason: string) => void) => () => void
   onClipboardCountdown: (callback: (event: ClipboardCountdownEvent) => void) => () => void
 }

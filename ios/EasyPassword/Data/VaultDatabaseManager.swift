@@ -27,8 +27,7 @@ enum VaultDatabaseError: LocalizedError {
     }
 }
 
-/// SQLCipher 4 Vault Engine for iOS — 100% schema & cipher compatible with Windows & Android EasyPassword (`vault.db`).
-/// Uses SQLCipher 4 default parameters and single-file `DELETE` journal mode for lossless cross-device file sync.
+// iOS 端 SQLCipher 4 数据库读写封装，表结构与加密参数与桌面端一致
 final class VaultDatabaseManager {
     private static let vaultFileName = "vault.db"
     private static let schemaVersion = "1"
@@ -51,8 +50,6 @@ final class VaultDatabaseManager {
     var isUnlocked: Bool {
         db != nil
     }
-
-    // MARK: - Lifecycle
 
     func createVault(masterPassword: String) throws {
         guard masterPassword.count >= 6 else { throw VaultDatabaseError.passwordTooShort }
@@ -88,7 +85,7 @@ final class VaultDatabaseManager {
         }
         do {
             try applyKey(database, masterPassword: masterPassword)
-            // Verify HMAC & page 1 decryption
+            // 校验首页能否正常解密
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(database, "SELECT count(*) FROM sqlite_master;", -1, &stmt, nil) == SQLITE_OK else {
                 throw VaultDatabaseError.invalidPasswordOrFile
@@ -114,8 +111,6 @@ final class VaultDatabaseManager {
         }
     }
 
-    // MARK: - Single-File Import / Export
-
     func importVaultFile(from sourceURL: URL) throws {
         close()
         let accessed = sourceURL.startAccessingSecurityScopedResource()
@@ -132,8 +127,6 @@ final class VaultDatabaseManager {
         guard isVaultInitialized else { throw VaultDatabaseError.notInitialized }
         return try Data(contentsOf: vaultFileURL)
     }
-
-    // MARK: - Queries & Mutations
 
     func listGroups() -> [GroupRecord] {
         guard let database = db else { return [] }
@@ -273,7 +266,6 @@ final class VaultDatabaseManager {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
 
         if let editId = input.id {
-            // Read existing password & extra_json
             var existingPwd = ""
             var existingExtra = "{}"
             var readStmt: OpaquePointer?
@@ -371,8 +363,6 @@ final class VaultDatabaseManager {
             sqlite3_finalize(stmt)
         }
     }
-
-    // MARK: - Private SQL Helpers
 
     private func applyKey(_ database: OpaquePointer, masterPassword: String) throws {
         let rc = masterPassword.withCString { cStr in

@@ -84,9 +84,9 @@ struct EntryWriteInput {
     let host: String
     let port: Int?
     let username: String
-    /// nil when editing means keep existing password unchanged
+    // 编辑时传 nil 表示保留原密码
     let password: String?
-    /// nil when editing means keep existing TOTP unchanged; empty string clears it
+    // 编辑时传 nil 表示保留原 MFA，传空串表示清除
     let totpInput: String?
     let notes: String
 }

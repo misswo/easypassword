@@ -14,7 +14,6 @@ struct UnlockView: View {
         let s = vm.strings
 
         ZStack {
-            // Cyber Obsidian / Emerald ambient aurora background
             p.background.ignoresSafeArea()
             if p.auroraTop != .clear {
                 RadialGradient(
@@ -39,7 +38,6 @@ struct UnlockView: View {
                 VStack(spacing: 22) {
                     Spacer(minLength: 36)
 
-                    // Language + Theme quick switcher pills
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button(action: { vm.toggleLanguage() }) {
@@ -69,7 +67,6 @@ struct UnlockView: View {
                         .padding(.horizontal, 4)
                     }
 
-                    // Main Glass Vault Card
                     VStack(spacing: 16) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -102,7 +99,6 @@ struct UnlockView: View {
                                 .multilineTextAlignment(.center)
                         }
 
-                        // Face ID / Touch ID quick unlock button
                         if vm.isInitialized && vm.canUseBiometric {
                             let remMin = max(1, Int(ceil((vm.biometricExpiresAt?.timeIntervalSinceNow ?? 0) / 60)))
                             let remStr = AppStringsCatalog.formatDuration(minutes: remMin, s: s)
@@ -132,7 +128,6 @@ struct UnlockView: View {
                             }
                         }
 
-                        // Master Password Field
                         HStack {
                             Group {
                                 if showPassword {
@@ -182,7 +177,6 @@ struct UnlockView: View {
                                 )
                         }
 
-                        // Sliding TTL Biometric Toggle
                         if vm.security.isDeviceBiometricReady() {
                             let ttlStr = AppStringsCatalog.formatDuration(minutes: vm.biometricTtlMinutes, s: s)
                             Toggle(isOn: $enableBiometric) {
@@ -200,7 +194,6 @@ struct UnlockView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
 
-                        // Primary Submit Button
                         Button(action: handleSubmit) {
                             Text(vm.isInitialized ? s.unlockBtn : s.createVaultBtn)
                                 .font(.system(size: 15, weight: .bold))
@@ -221,7 +214,6 @@ struct UnlockView: View {
 
                         Divider().overlay(p.border)
 
-                        // Import vault.db from Files / iCloud / AirDrop
                         Button(action: { vm.showFileImporter = true }) {
                             HStack(spacing: 6) {
                                 Image(systemName: "folder.badge.plus")

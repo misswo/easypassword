@@ -44,9 +44,7 @@ function decodeXmlEntities(text: string): string {
     .replace(/&amp;/g, '&')
 }
 
-/**
- * Exact java.util.Random 48-bit LCG implementation for FinalShell key derivation.
- */
+// 复刻 java.util.Random 48 位线性同余算法，用于派生 FinalShell 本地密码密钥
 class JavaRandom {
   private seed: bigint
   private static readonly MULTIPLIER = 0x5deece66dn
@@ -60,7 +58,6 @@ class JavaRandom {
   private next(bits: number): number {
     this.seed = (this.seed * JavaRandom.MULTIPLIER + JavaRandom.ADDEND) & JavaRandom.MASK
     const unsigned = Number(this.seed >> BigInt(48 - bits))
-    // Java's next(int bits) returns a signed 32-bit int
     return unsigned | 0
   }
 
@@ -101,7 +98,7 @@ function tryDesEcbDecrypt(ciphertext: Buffer, key8: Buffer): string | null {
     )
     const raw = wordArrayToBuffer(decryptedWa)
     if (raw.length === 0) return null
-    // Verify PKCS#5/PKCS#7 padding strictly (1..8)
+    // 校验 PKCS#5 填充字节
     const padLen = raw[raw.length - 1]
     if (padLen < 1 || padLen > 8 || padLen > raw.length) return null
     for (let i = raw.length - padLen; i < raw.length; i++) {
@@ -109,7 +106,6 @@ function tryDesEcbDecrypt(ciphertext: Buffer, key8: Buffer): string | null {
     }
     const plainBuf = raw.subarray(0, raw.length - padLen)
     const text = plainBuf.toString('utf8')
-    // Reject invalid UTF-8 replacement chars or NUL bytes
     if (text.includes('\uFFFD') || text.includes('\0')) return null
     return text
   } catch {
@@ -117,10 +113,7 @@ function tryDesEcbDecrypt(ciphertext: Buffer, key8: Buffer): string | null {
   }
 }
 
-/**
- * FinalShell 3.x password decryption (DES-ECB with Java Random + MD5 derived key).
- * Returns null gracefully if ciphertext is empty or from an unsupported version.
- */
+// FinalShell 3.x 连接密码解密（DES-ECB）
 export function decryptFinalShellPassword(base64Ciphertext: string): string | null {
   const cleaned = base64Ciphertext.trim()
   if (!cleaned) return null
@@ -159,22 +152,17 @@ export function decryptFinalShellPassword(base64Ciphertext: string): string | nu
       keyMaterial.writeBigInt64BE(ld[i], i * 8)
     }
 
-    // Standard FinalShell DESUtil uses MD5(keyMaterial) first 8 bytes as DESKeySpec
     const md5Key = crypto.createHash('md5').update(keyMaterial).digest().subarray(0, 8)
     const withMd5 = tryDesEcbDecrypt(data, md5Key)
     if (withMd5 !== null) return withMd5
 
-    // Fallback: direct first 8 bytes of keyMaterial
     return tryDesEcbDecrypt(data, keyMaterial.subarray(0, 8))
   } catch {
     return null
   }
 }
 
-/**
- * Navicat 12+ (.ncx) standard AES-128-CBC password decryption.
- * Returns null if the ciphertext is empty, non-hex, or from an unsupported legacy version.
- */
+// Navicat 12+ (.ncx) 连接密码解密（AES-128-CBC）
 export function decryptNavicat12Password(hexCiphertext: string): string | null {
   const cleaned = hexCiphertext.trim()
   if (!cleaned || cleaned.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(cleaned)) {
@@ -206,9 +194,7 @@ function inferGroupType(typeHint: string, groupName: string, url: string, host: 
   return 'other'
 }
 
-/**
- * RFC 4180 compliant CSV parser (handles quotes, escaped "", commas and newlines inside fields).
- */
+// CSV 解析（兼容引号转义与字段内换行）
 export function parseCsvRows(rawText: string): string[][] {
   const text = stripBom(rawText)
   const rows: string[][] = []
@@ -260,9 +246,7 @@ export function parseCsvRows(rawText: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== ''))
 }
 
-/**
- * 1. Chrome Passwords CSV (name,url,username,password[,note])
- */
+// Chrome / Edge 导出的密码 CSV 解析
 export function parseChromeCsv(rawText: string): ParsedImportBundle {
   const rows = parseCsvRows(rawText)
   const warnings: string[] = []
@@ -315,9 +299,7 @@ export function parseChromeCsv(rawText: string): ParsedImportBundle {
   return { entries, warnings }
 }
 
-/**
- * 2. Another Redis Desktop Manager (.ano = Base64-encoded JSON, or raw JSON)
- */
+// Another Redis Desktop Manager (.ano) 连接文件解析
 export function parseArdmAno(rawText: string): ParsedImportBundle {
   const trimmed = stripBom(rawText).trim()
   if (!trimmed) throw new Error('.ano 文件为空')
@@ -390,9 +372,6 @@ export function parseArdmAno(rawText: string): ParsedImportBundle {
   return { entries, warnings }
 }
 
-/**
- * Recursively collect all .json files from a FinalShell exported directory tree.
- */
 export function collectFinalShellDirFiles(
   rootDir: string
 ): Array<{ fileName: string; folderPath: string; content: string }> {
@@ -413,9 +392,7 @@ export function collectFinalShellDirFiles(
             folderPath,
             content: fs.readFileSync(fullPath, 'utf-8')
           })
-        } catch {
-          // ignore unreadable file
-        }
+        } catch {}
       }
     }
   }
@@ -424,9 +401,7 @@ export function collectFinalShellDirFiles(
   return results
 }
 
-/**
- * 3. FinalShell JSON metadata import (supports recursive folder tree, single/multiple *_connect_config.json, or array JSON)
- */
+// FinalShell 导出的连接配置解析（支持目录递归与单文件）
 export function parseFinalShellFiles(
   files: Array<{ fileName: string; folderPath?: string; content: string }>
 ): ParsedImportBundle {
@@ -450,7 +425,7 @@ export function parseFinalShellFiles(
 
     for (const item of items) {
       if (!item || typeof item !== 'object') continue
-      // Skip soft-deleted FinalShell entries
+      // 跳过 FinalShell 已删除的历史记录
       if (typeof item.delete_time === 'number' && item.delete_time > 0) continue
 
       const host = String(item.host ?? '').trim()
@@ -498,9 +473,7 @@ export function parseFinalShellFiles(
   return { entries, warnings }
 }
 
-/**
- * 4. Navicat .ncx (XML) metadata import — preserves SSH tunnel info in notes, leaves password blank
- */
+// Navicat (.ncx) 连接文件解析与 12+ 密码解密
 export function parseNavicatNcx(rawText: string): ParsedImportBundle {
   const text = stripBom(rawText)
   const entries: ParsedImportEntry[] = []
@@ -573,10 +546,7 @@ export function parseNavicatNcx(rawText: string): ParsedImportBundle {
 
 const EXCEL_ENC_PREFIX = 'EPENC1:'
 
-/**
- * Encrypt a password cell for Excel export using AES-256-GCM + PBKDF2-SHA256.
- * Empty passwords remain empty.
- */
+// Excel 导出单元格加密（AES-256-GCM + PBKDF2-SHA256）
 export function encryptExcelPassword(plain: string, secretKey: string): string {
   if (!plain) return ''
   const salt = crypto.randomBytes(16)
@@ -596,9 +566,6 @@ export function encryptExcelPassword(plain: string, secretKey: string): string {
   )
 }
 
-/**
- * Decrypt an EPENC1:... password cell from an encrypted Excel file.
- */
 export function decryptExcelPassword(encoded: string, secretKey: string): string {
   if (!encoded.startsWith(EXCEL_ENC_PREFIX)) return encoded
   if (!secretKey) {
@@ -624,9 +591,6 @@ export function decryptExcelPassword(encoded: string, secretKey: string): string
   }
 }
 
-/**
- * 5a. Excel (.xlsx) Import
- */
 export async function parseExcelFile(
   filePath: string,
   decryptKey?: string
@@ -736,9 +700,6 @@ export async function parseExcelFile(
   return { entries, warnings }
 }
 
-/**
- * 5b. Excel (.xlsx) Export
- */
 export async function writeEntriesToExcel(
   filePath: string,
   rows: Array<{

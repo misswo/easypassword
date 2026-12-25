@@ -15,7 +15,7 @@ struct EasyPasswordApp: App {
                     UnlockView(vm: vm)
                 }
 
-                // App-switcher / background privacy shield overlay
+                // 切到后台时遮挡界面，防止多任务缩略图暴露账号信息
                 if vm.privacyBlurEnabled && scenePhase != .active {
                     ZStack {
                         vm.palette.background.ignoresSafeArea()

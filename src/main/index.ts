@@ -44,14 +44,13 @@ function createWindow(): void {
     }
   })
 
-  // Anti-screenshot / screen-capture protection
   applyWindowSecurity(cfg.screenProtection)
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
   })
 
-  // Open external links safely in default browser rather than inside Electron
+  // 外部链接统一走系统默认浏览器打开
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) {
       shell.openExternal(url)
@@ -96,7 +95,6 @@ app.whenReady().then(() => {
   lockWithReason = ipc.lockWithReason
   autoLockMonitor.start()
 
-  // Lock immediately on OS screen lock or sleep
   powerMonitor.on('lock-screen', () => {
     if (db.isUnlocked()) lockWithReason('系统锁屏，金库已自动锁定')
   })

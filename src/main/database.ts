@@ -106,9 +106,6 @@ export class VaultDatabase {
     return this.currentPath
   }
 
-  /**
-   * Create a brand new SQLCipher 4 vault database with default schema & 5 groups.
-   */
   public createVault(dbPath: string, masterPassword: string): void {
     if (!masterPassword) {
       throw new Error('主密码不能为空')
@@ -134,24 +131,17 @@ export class VaultDatabase {
       if (db) {
         try {
           db.close()
-        } catch {
-          // ignore close error
-        }
+        } catch {}
       }
       if (fs.existsSync(dbPath)) {
         try {
           fs.unlinkSync(dbPath)
-        } catch {
-          // ignore cleanup error
-        }
+        } catch {}
       }
       throw err
     }
   }
 
-  /**
-   * Open and verify an existing SQLCipher 4 vault database.
-   */
   public openVault(dbPath: string, masterPassword: string): void {
     if (!masterPassword) {
       throw new Error('请输入主密码')
@@ -165,9 +155,8 @@ export class VaultDatabase {
     const db = new Database(dbPath)
     try {
       this.applySqlCipher4Pragmas(db, masterPassword)
-      // Force SQLCipher to read page 1 and verify HMAC / decryption
+      // 读取第一页验证密钥和 HMAC 是否正确
       db.prepare('SELECT count(*) AS cnt FROM sqlite_master').get()
-      // Ensure schema exists (supports opening empty/migrated SQLCipher DBs safely)
       this.initSchema(db)
       this.ensureDefaultGroupsIfEmpty(db)
 
@@ -176,9 +165,7 @@ export class VaultDatabase {
     } catch {
       try {
         db.close()
-      } catch {
-        // ignore
-      }
+      } catch {}
       throw new Error('主密码错误，或该文件不是有效的 SQLCipher 4 金库')
     }
   }
@@ -187,21 +174,18 @@ export class VaultDatabase {
     if (this.db) {
       try {
         this.db.close()
-      } catch {
-        // ignore
-      }
+      } catch {}
       this.db = null
     }
     this.currentPath = null
   }
 
   private applySqlCipher4Pragmas(db: Database.Database, masterPassword: string): void {
-    // SQLCipher 4 default parameters for 100% compatibility with
-    // DB Browser for SQLCipher, sqlcipher CLI, and Android sqlcipher 4.x
+    // 保持 SQLCipher 4 默认参数，方便跨端读取及使用 DB Browser 自救打开
     db.pragma("cipher = 'sqlcipher'")
     db.pragma('legacy = 4')
     db.pragma(`key = '${escapePragmaString(masterPassword)}'`)
-    // Single-file DELETE journal mode guarantees safe manual cloud-drive transfer without -wal/-shm sidecar files
+    // 单文件 DELETE 日志模式，手动网盘同步时不会产生 -wal/-shm 临时文件
     db.pragma('journal_mode = DELETE')
     db.pragma('foreign_keys = ON')
   }
@@ -277,8 +261,6 @@ export class VaultDatabase {
     return this.db
   }
 
-  // -------------------- Groups --------------------
-
   public listGroups(): GroupRecord[] {
     const db = this.requireDb()
     const rows = db
@@ -341,8 +323,6 @@ export class VaultDatabase {
     }
     db.prepare('DELETE FROM groups WHERE id = ?').run(id)
   }
-
-  // -------------------- Entries --------------------
 
   public searchEntries(params: SearchEntriesParams): EntrySummary[] {
     const db = this.requireDb()
@@ -526,9 +506,7 @@ export class VaultDatabase {
     db.prepare('DELETE FROM entries WHERE id = ?').run(id)
   }
 
-  /**
-   * Narrow secret lookup — used ONLY by main process clipboard copy or explicit single-entry reveal.
-   */
+  // 仅主进程复制或单条临时查看时按 id 取明文
   public getEntrySecret(id: number): { title: string; password: string } | null {
     const db = this.requireDb()
     const row = db
@@ -605,16 +583,11 @@ export class VaultDatabase {
           remainingSeconds: live.remainingSeconds,
           period: live.period
         })
-      } catch {
-        // skip corrupted secret safely
-      }
+      } catch {}
     }
     return items
   }
 
-  /**
-   * Main-process-only batch import inside a single atomic transaction.
-   */
   public bulkImportEntries(
     items: Array<{
       groupName?: string
@@ -759,9 +732,6 @@ export class VaultDatabase {
     return { importedCount, skippedCount, missingPasswordCount }
   }
 
-  /**
-   * Main-process-only full dump used strictly for explicit Excel export.
-   */
   public exportAllEntriesForExcel(): Array<{
     groupName: string
     groupType: GroupType

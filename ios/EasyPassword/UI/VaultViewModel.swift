@@ -112,8 +112,6 @@ final class VaultViewModel: ObservableObject {
         showToast(strings.noticeClearedBio)
     }
 
-    // MARK: - Unlock / Create / Lock
-
     func unlock(password: String, enableBiometric: Bool) {
         do {
             try db.openVault(masterPassword: password)
@@ -182,8 +180,6 @@ final class VaultViewModel: ObservableObject {
         refreshLockState()
     }
 
-    // MARK: - Data Operations
-
     func selectGroup(_ gid: Int64?) {
         mfaOnly = false
         selectedGroupId = gid
@@ -231,8 +227,7 @@ final class VaultViewModel: ObservableObject {
         db.getEntryTotpCode(entryId: entryId)
     }
 
-    // MARK: - Clipboard
-
+    // 复制密码与动态码统一走 30 秒本地剪贴板自动清理
     func copyPassword(entry: EntrySummary) {
         guard let pair = db.getEntrySecret(entryId: entry.id), !pair.password.isEmpty else {
             showToast(strings.noticeNoPassword)
@@ -280,8 +275,6 @@ final class VaultViewModel: ObservableObject {
             }
         }
     }
-
-    // MARK: - File Import / Export
 
     func handleImportResult(_ result: Result<[URL], Error>) {
         switch result {

@@ -20,7 +20,6 @@ struct EntryDetailSheet: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // Header
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(AppStringsCatalog.localizeGroupName(entry.groupName, lang: s.lang))
@@ -91,7 +90,7 @@ struct EntryDetailSheet: View {
                     }
                 }
 
-                // Password Box with 8s temp reveal
+                // 密码支持按需临时显示 8 秒自动恢复掩码
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(s.password)
@@ -152,7 +151,6 @@ struct EntryDetailSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(p.border, lineWidth: 1))
 
-                // Embedded MFA / TOTP Box
                 if entry.hasTotp, let live = totpLive {
                     let expiring = live.remainingSeconds <= 5
                     let formatted = live.code.count == 6

@@ -11,7 +11,6 @@ struct SettingsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    // Language selector
                     VStack(alignment: .leading, spacing: 8) {
                         Text(s.languageTitle)
                             .font(.system(size: 13, weight: .semibold))
@@ -26,7 +25,6 @@ struct SettingsSheet: View {
                         }
                     }
 
-                    // 2x2 Theme selector grid
                     VStack(alignment: .leading, spacing: 8) {
                         Text(s.themeTitle)
                             .font(.system(size: 13, weight: .semibold))
@@ -44,7 +42,6 @@ struct SettingsSheet: View {
                         }
                     }
 
-                    // Privacy Shield toggle
                     Toggle(isOn: Binding(
                         get: { vm.privacyBlurEnabled },
                         set: { vm.setPrivacyBlur($0) }
@@ -55,7 +52,6 @@ struct SettingsSheet: View {
                     }
                     .tint(p.accent)
 
-                    // Face ID / Touch ID sliding TTL
                     VStack(alignment: .leading, spacing: 8) {
                         Text(s.biometricTtlTitle)
                             .font(.system(size: 13, weight: .semibold))
@@ -88,7 +84,6 @@ struct SettingsSheet: View {
 
                     Divider().overlay(p.border)
 
-                    // Single-file vault.db exchange
                     VStack(alignment: .leading, spacing: 10) {
                         Text(s.dbExchangeTitle)
                             .font(.system(size: 13, weight: .semibold))

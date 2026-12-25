@@ -34,7 +34,7 @@ struct TotpLiveCode: Equatable {
     let account: String?
 }
 
-/// RFC 6238 TOTP generator using Apple CryptoKit — 100% compatible with Windows & Android EasyPassword.
+// 基于 CryptoKit 实现的 RFC 6238 动态口令计算
 enum TotpGenerator {
     private static let base32Alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
 

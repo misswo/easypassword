@@ -3,7 +3,7 @@ import LocalAuthentication
 import Security
 import UIKit
 
-/// Manages iOS Keychain sliding-TTL biometric unlock, privacy blur settings, and 30s localOnly clipboard protection.
+// 管理 iOS 钥匙串限时免密解锁、后台模糊遮挡开关与 30 秒本地剪贴板清理
 final class VaultSecurityManager {
     private let defaults = UserDefaults.standard
     private let keychainService = "com.easypassword.vault.masterkey"
@@ -38,8 +38,6 @@ final class VaultSecurityManager {
             defaults.set(min(max(newValue, 15), 1440), forKey: "biometric_ttl_minutes")
         }
     }
-
-    // MARK: - Biometrics & Sliding TTL Keychain Cache
 
     func isDeviceBiometricReady() -> Bool {
         let context = LAContext()
@@ -145,8 +143,6 @@ final class VaultSecurityManager {
             }
         }
     }
-
-    // MARK: - Clipboard Protection (Local-Only + 30s Auto-Expiration)
 
     func copySensitiveSecret(_ secret: String) {
         lastCopiedSecret = secret

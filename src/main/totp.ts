@@ -15,9 +15,6 @@ export interface TotpCodeResult {
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 
-/**
- * Decode RFC 4648 Base32 string (case-insensitive, ignores spaces/hyphens/padding) to Buffer.
- */
 export function decodeBase32(input: string): Buffer {
   const cleaned = input.toUpperCase().replace(/[\s\-=]/g, '')
   if (!cleaned) {
@@ -48,9 +45,7 @@ export function decodeBase32(input: string): Buffer {
   return Buffer.from(bytes)
 }
 
-/**
- * Parse either a raw Base32 secret or an `otpauth://totp/...` URI into a validated TotpConfig.
- */
+// 支持直接输入 Base32 密钥或 otpauth://totp/... 链接
 export function parseTotpInput(rawInput: string): TotpConfig {
   const trimmed = rawInput.trim()
   if (!trimmed) {
@@ -69,7 +64,6 @@ export function parseTotpInput(rawInput: string): TotpConfig {
     if (!secretParam) {
       throw new Error('otpauth:// 链接中缺少 secret 参数')
     }
-    // Validate Base32
     decodeBase32(secretParam)
 
     const digitsRaw = Number(parsedUrl.searchParams.get('digits') ?? '6')
@@ -90,7 +84,6 @@ export function parseTotpInput(rawInput: string): TotpConfig {
     }
   }
 
-  // Raw Base32 secret
   decodeBase32(trimmed)
   return {
     secret: trimmed.toUpperCase().replace(/[\s\-=]/g, ''),
@@ -100,9 +93,7 @@ export function parseTotpInput(rawInput: string): TotpConfig {
   }
 }
 
-/**
- * Generate RFC 6238 TOTP code for the given config and timestamp (defaults to Date.now()).
- */
+// RFC 6238 动态口令计算
 export function generateTotpCode(config: TotpConfig, nowMs: number = Date.now()): TotpCodeResult {
   const period = config.period > 0 ? config.period : 30
   const digits = config.digits === 8 ? 8 : 6
@@ -184,9 +175,7 @@ export function mergeTotpIntoExtraJson(
   return JSON.stringify(obj)
 }
 
-/**
- * Strip `totp` secret from extraJson before sending EntrySummary to renderer.
- */
+// 返回给渲染进程前剔除 extra_json 中的 totp 密钥字段
 export function sanitizeExtraJsonForRenderer(extraJson: string): string {
   if (!extraJson || extraJson === '{}') return '{}'
   try {

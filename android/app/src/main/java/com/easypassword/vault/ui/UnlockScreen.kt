@@ -67,7 +67,6 @@ fun UnlockScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Language + Theme quick switcher pills
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
@@ -118,7 +117,6 @@ fun UnlockScreen(
                 }
             }
 
-            // Main Vault Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),

@@ -20,7 +20,6 @@ struct VaultHomeView: View {
             p.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Header + Search + Category Tabs
                 VStack(spacing: 12) {
                     HStack {
                         HStack(spacing: 10) {
@@ -68,7 +67,6 @@ struct VaultHomeView: View {
                         }
                     }
 
-                    // Global Search Bar
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(p.textMuted)
@@ -90,7 +88,6 @@ struct VaultHomeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(p.border, lineWidth: 1))
 
-                    // Category Pills
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             CategoryPillButton(
@@ -129,7 +126,6 @@ struct VaultHomeView: View {
                     Rectangle().fill(p.border).frame(height: 0.7)
                 }
 
-                // Entries or Empty State
                 if vm.entries.isEmpty {
                     Spacer()
                     VStack(spacing: 6) {
@@ -171,7 +167,6 @@ struct VaultHomeView: View {
                 }
             }
 
-            // Floating Toast & 30s Clipboard Countdown Bar
             VStack(spacing: 8) {
                 if let msg = vm.toastMessage {
                     Text(msg)
@@ -207,7 +202,6 @@ struct VaultHomeView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 82)
 
-            // Floating Action Button (+)
             Button(action: {
                 editingEntry = nil
                 showEditor = true

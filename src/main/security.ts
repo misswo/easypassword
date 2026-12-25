@@ -100,7 +100,7 @@ export class ConfigStore {
 
   public setDbPath(newPath: string): void {
     this.config.dbPath = newPath
-    // Switching vault files clears any remembered key bound to the previous vault
+    // 切换数据库文件时清空上一份库的记住我缓存
     this.config.encryptedKeyBase64 = null
     this.config.rememberMeExpiresAt = null
     this.save()
@@ -117,7 +117,6 @@ export class ConfigStore {
     }
     if (typeof patch.rememberMeMinutes === 'number' && patch.rememberMeMinutes >= 10) {
       this.config.rememberMeMinutes = Math.min(patch.rememberMeMinutes, 1440)
-      // If a valid cached key exists, recalculate its sliding expiry immediately
       if (this.config.encryptedKeyBase64 && this.config.rememberMeEnabled) {
         this.config.rememberMeExpiresAt = Date.now() + this.config.rememberMeMinutes * 60_000
       }
@@ -149,7 +148,6 @@ export class ConfigStore {
       this.config.rememberMeExpiresAt === null ||
       Date.now() >= this.config.rememberMeExpiresAt
     ) {
-      // Auto-purge expired credential from disk
       this.clearSavedKey()
       return false
     }
@@ -242,9 +240,7 @@ export class SecureClipboardManager {
         if (clipboard.readText() === this.lastSecretText) {
           clipboard.clear()
         }
-      } catch {
-        // ignore clipboard read errors
-      }
+      } catch {}
       this.lastSecretText = null
     }
     this.remainingSeconds = 0
